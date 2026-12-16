@@ -267,6 +267,20 @@
           </div>
           <div id="chartContainer" class="relative w-full h-64 sm:h-72 rounded-lg overflow-hidden bg-[#0A0A0B] border border-slate-800/80">
             <canvas id="priceCanvas" class="block w-full h-full"></canvas>
+            <div id="startOverlay" class="absolute inset-0 bg-[#0A0A0B]/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center gap-3 z-10">
+              <div class="text-xs sm:text-sm font-semibold text-emerald-300">
+                上の①〜④で「通貨・敵・難易度・倍率」を選んで準備してください
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <button id="startGameBtn" type="button" class="px-5 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition active:scale-[0.98]">
+                  ▶ この設定でゲーム開始
+                </button>
+                <button id="randomStartBtn" type="button" class="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition active:scale-[0.98]">
+                  🎲 おまかせ設定で開始
+                </button>
+              </div>
+              <div class="text-[11px] text-slate-400">開始ボタンを押すまでタイマーと相場は動きません</div>
+            </div>
           </div>
         </div>
 
@@ -577,6 +591,7 @@
       tape: [],
       timeLeft: SESSION_SECONDS,
       tickCount: 0,
+      started: false,
       paused: false,
       ended: false,
       soundOn: true,
@@ -596,6 +611,9 @@
     const canvas = document.getElementById('priceCanvas');
     const ctx = canvas.getContext('2d');
     const chartContainer = document.getElementById('chartContainer');
+    const startOverlay = document.getElementById('startOverlay');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const randomStartBtn = document.getElementById('randomStartBtn');
     const timerEl = document.getElementById('timerEl');
     const finishGameBtn = document.getElementById('finishGameBtn');
     const priceLabelEl = document.getElementById('priceLabelEl');
@@ -1012,10 +1030,10 @@
         sellBtn.disabled = true;
         closeBtn.disabled = state.ended;
       } else {
-        positionBadge.textContent = 'ポジションなし（待機中）';
+        positionBadge.textContent = state.started ? 'ポジションなし（待機中）' : '開始前（設定を選択してください）';
         positionBadge.className = 'text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-mono-num';
-        buyBtn.disabled = state.ended;
-        sellBtn.disabled = state.ended;
+        buyBtn.disabled = !state.started || state.ended;
+        sellBtn.disabled = !state.started || state.ended;
         closeBtn.disabled = true;
       }
 
@@ -1024,7 +1042,7 @@
     }
 
     function openPosition(side) {
-      if (state.position || state.paused || state.ended) return;
+      if (!state.started || state.position || state.paused || state.ended) return;
       state.position = {
         side,
         entryPrice: state.currentPrice,
@@ -1336,7 +1354,7 @@
     }
 
     function tick() {
-      if (state.paused || state.ended) return;
+      if (!state.started || state.paused || state.ended) return;
       state.prevPrice = state.currentPrice;
       state.t += 0.25;
       state.tickCount += 1;
@@ -1388,15 +1406,58 @@
       state.roundTrips = [];
       state.timeLeft = SESSION_SECONDS;
       state.tickCount = 0;
+      state.started = false;
       state.paused = false;
       state.ended = false;
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      startOverlay.classList.remove('hidden');
       pauseBtn.textContent = '⏸ 一時停止';
-      coachLiveMsg.textContent = '🦘 マスター・ルー: 敵の通貨の癖を見抜け！';
+      coachLiveMsg.textContent = '🦘 マスター・ルー: 通貨と難易度を選んでスタートだ！';
       pushTape(state.currentPrice, true);
       renderOrderBook();
       updateUI();
       resizeCanvas();
+    }
+
+    function beginSession() {
+      if (state.ended) return;
+      state.started = true;
+      state.paused = false;
+      startOverlay.classList.add('hidden');
+      pauseBtn.textContent = '⏸ 一時停止';
+      coachLiveMsg.textContent = '🦘 マスター・ルー: スタート！敵の通貨の癖を見抜け！';
+      playTone(587, 0.1, 'triangle');
+      updateUI();
       startLoop();
+    }
+
+    function beginRandomSession() {
+      const randCur = CURRENCY_KEYS[Math.floor(Math.random() * CURRENCY_KEYS.length)];
+      const randLvl = Math.floor(Math.random() * 3) + 1;
+      state.currencyKey = randCur;
+      state.instCurrencyMode = 'random';
+      instCurrencySelect.value = 'random';
+      state.level = randLvl;
+
+      document.querySelectorAll('.cur-btn').forEach((b) => {
+        const active = b.dataset.currency === randCur;
+        b.className = active
+          ? 'cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center gap-1.5 transition'
+          : 'cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 transition';
+      });
+
+      document.querySelectorAll('.lvl-btn').forEach((b) => {
+        const active = Number(b.dataset.level) === randLvl;
+        b.className = active
+          ? 'lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 transition text-center'
+          : 'lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition text-center';
+      });
+
+      resetGame();
+      beginSession();
     }
 
     // --- イベント登録 ---
@@ -1404,6 +1465,8 @@
       guidePanel.classList.toggle('hidden');
     });
 
+    startGameBtn.addEventListener('click', beginSession);
+    randomStartBtn.addEventListener('click', beginRandomSession);
     buyBtn.addEventListener('click', () => openPosition('LONG'));
     sellBtn.addEventListener('click', () => openPosition('SHORT'));
     closeBtn.addEventListener('click', closePosition);
@@ -1447,7 +1510,7 @@
     });
 
     pauseBtn.addEventListener('click', () => {
-      if (state.ended) return;
+      if (!state.started || state.ended) return;
       state.paused = !state.paused;
       pauseBtn.textContent = state.paused ? '▶ 再開' : '⏸ 一時停止';
     });
