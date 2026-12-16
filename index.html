@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F(X): Beat the Market</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0A0A0B;
+      color: #F8FAFC;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .inst-transition {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      transform-origin: center bottom;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-20 bg-[#0A0A0B]/95 backdrop-blur border-b border-slate-800 px-4 py-2.5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono-num font-bold text-sm border border-emerald-500/30">
+          F(X)
+        </span>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
+            F(X): Beat the Market
+          </h1>
+          <p class="text-[11px] text-slate-400">波形スキャルピング体験ゲーム（ブラウザ完結・公開対応版）</p>
+        </div>
+      </div>
+
+      <div id="headerControls" class="flex items-center gap-2 flex-wrap">
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono-num text-amber-300">
+          ⏱ 残り <span id="timerEl" class="font-bold">60</span>s
+        </div>
+        <button id="guideToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">
+          📖 遊び方
+        </button>
+        <button id="disclaimerBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 transition">
+          ⚠️ 注意事項
+        </button>
+        <button id="finishGameBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition">
+          📊 終了してスコア分析へ
+        </button>
+        <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          🔊 音: ON
+        </button>
+        <button id="pauseBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
+          ⏸ 一時停止
+        </button>
+        <button id="resetBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">
+          ↺ リセット
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 遊び方ガイド（開閉式） -->
+  <section id="guidePanel" class="hidden max-w-6xl w-full mx-auto px-3 sm:px-4 pt-3">
+    <div class="bg-[#0F0F11] border border-emerald-500/30 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+      <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+        <div class="font-bold text-emerald-400 mb-1">1. 波を読んでスキャルピング</div>
+        <p class="text-slate-300 leading-relaxed">sin波の底で買建 [B]、天井で売建 [S] し、利益が出たら決済 [C] します。ランダムに発動する機関投資家のインパルス応答（急変）に注意！</p>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+        <div class="font-bold text-emerald-400 mb-1">2. 機関投資家の資金を奪う</div>
+        <p class="text-slate-300 leading-relaxed">あなたが利益を出すと、ライバルの機関投資家の資金が減り、体がどんどん細く悲しい姿に変わります。敵の通貨ごとにインパルスの癖が異なります。</p>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+        <div class="font-bold text-emerald-400 mb-1">3. 最大100倍レバレッジ解放</div>
+        <p class="text-slate-300 leading-relaxed">難易度シナリオのプラス収支クリアと、過去30回の累計売買代金の積み上げで、信用倍率が 25倍 → 50倍 → 100倍 と解放されます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ビュー1：メインゲーム画面 -->
+  <main id="gameView" class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-4 flex flex-col gap-3">
+    <!-- 通貨コイン・機関通貨・難易度・信用倍率設定バー -->
+    <section class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- ① プレイヤー通貨 -->
+      <div class="flex flex-col gap-1.5">
+        <div class="text-[11px] text-slate-400 font-semibold">① あなたの通貨コイン</div>
+        <div id="currencyBtns" class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-currency="tanuki" class="cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center gap-1.5 transition">
+            <span>🦝</span><span>Tanuki-￥</span>
+          </button>
+          <button type="button" data-currency="eagle" class="cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 transition">
+            <span>🦅</span><span>Bald-Eagle-＄</span>
+          </button>
+          <button type="button" data-currency="koala" class="cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 transition">
+            <span>🐨</span><span>Koala-＄</span>
+          </button>
+          <button type="button" data-currency="panda" class="cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 transition">
+            <span>🐼</span><span>Panda-元</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ② 機関投資家の通貨 -->
+      <div class="flex flex-col gap-1.5">
+        <div class="text-[11px] text-slate-400 font-semibold">② 機関投資家の通貨（インパルス性格）</div>
+        <select id="instCurrencySelect" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-700 focus:outline-none focus:border-rose-500">
+          <option value="random">🎲 ランダム（おまかせ）</option>
+          <option value="tanuki">🦝 Tanuki-￥（化かし・速減衰）</option>
+          <option value="eagle">🦅 Bald-Eagle-＄（急襲・巨大波）</option>
+          <option value="koala">🐨 Koala-＄（粘り・長余韻）</option>
+          <option value="panda">🐼 Panda-元（気まぐれ・連発）</option>
+        </select>
+        <div id="instTraitDesc" class="text-[10px] text-slate-400 leading-snug">
+          🎲 セッションごとにランダムで性格が決定
+        </div>
+      </div>
+
+      <!-- ③ 難易度シナリオ -->
+      <div class="flex flex-col gap-1.5">
+        <div class="text-[11px] text-slate-400 font-semibold">③ 難易度シナリオ（波形）</div>
+        <div id="levelBtns" class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-level="1" class="lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 transition text-center">
+            <div id="lvlLabel1">Lv.1 初級</div>
+            <div class="text-[10px] font-normal opacity-80">穏やかな波</div>
+          </button>
+          <button type="button" data-level="2" class="lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition text-center">
+            <div id="lvlLabel2">Lv.2 中級</div>
+            <div class="text-[10px] font-normal opacity-80">複合波+急変</div>
+          </button>
+          <button type="button" data-level="3" class="lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition text-center">
+            <div id="lvlLabel3">Lv.3 上級</div>
+            <div class="text-[10px] font-normal opacity-80">機関の罠</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- ④ 信用倍率 -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400 font-semibold">④ 信用倍率（最大100倍）</span>
+          <span id="turnoverProgressText" class="font-mono-num text-amber-300">30回累計: ¥0</span>
+        </div>
+        <div id="leverageBtns" class="grid grid-cols-5 gap-1">
+          <button type="button" data-lev="1" class="lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-900 text-slate-300 border border-slate-800">1x</button>
+          <button type="button" data-lev="10" class="lev-btn py-1.5 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">10x</button>
+          <button type="button" data-lev="25" class="lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-950 text-slate-600 border border-slate-800 cursor-not-allowed">🔒25x</button>
+          <button type="button" data-lev="50" class="lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-950 text-slate-600 border border-slate-800 cursor-not-allowed">🔒50x</button>
+          <button type="button" data-lev="100" class="lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-950 text-slate-600 border border-slate-800 cursor-not-allowed">🔒100x</button>
+        </div>
+        <div id="unlockHintText" class="text-[10px] text-slate-400 truncate">
+          過去30回の売買代金＋シナリオクリアで高倍率を解放
+        </div>
+      </div>
+    </section>
+
+    <!-- ステータスバー -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div id="priceLabelEl" class="text-[11px] text-slate-400 mb-0.5">現在価格 (Tanuki-￥)</div>
+        <div id="currentPriceEl" class="text-lg sm:text-xl font-bold font-mono-num text-white">100.00</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-0.5">口座残高</div>
+        <div id="balanceEl" class="text-lg sm:text-xl font-bold font-mono-num text-white">¥100,000</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-0.5">評価損益（含み）</div>
+        <div id="unrealizedPnlEl" class="text-lg sm:text-xl font-bold font-mono-num text-slate-400">±¥0</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-0.5">今回売買代金 / 確定損益</div>
+        <div id="realizedStatsEl" class="text-sm sm:text-base font-bold font-mono-num text-slate-300">¥0 / ¥0</div>
+      </div>
+    </section>
+
+    <!-- ライバル「機関投資家」＆ コーチ「マスター・ルー」バトルパネル -->
+    <section class="bg-[#0F0F11] border border-slate-800 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+        <div id="playerAvatarEl" class="w-11 h-11 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-2xl shrink-0">
+          🦝
+        </div>
+        <div class="min-w-0">
+          <div id="playerTitleEl" class="text-xs font-bold text-emerald-400">あなた (Tanuki-￥)</div>
+          <div id="coachLiveMsg" class="text-[11px] text-slate-300 truncate max-w-[240px]">🦘 マスター・ルー: 敵の通貨の癖を見抜け！</div>
+        </div>
+      </div>
+
+      <div class="flex-1 w-full max-w-md flex flex-col gap-1">
+        <div class="flex justify-between items-center text-[11px] font-mono-num gap-2">
+          <span class="text-slate-400 flex items-center gap-1.5">
+            <span>機関投資家</span>
+            <span id="instCurrencyBadge" class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px]">🦅 Bald-Eagle-＄</span>
+          </span>
+          <span id="instFundText" class="text-rose-400 font-bold">¥100,000 (100%)</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+          <div id="instFundBar" class="h-full bg-gradient-to-r from-rose-600 to-purple-600 transition-all duration-300" style="width: 100%"></div>
+        </div>
+        <div id="instSpeech" class="text-[11px] text-slate-400 text-center truncate">
+          「フフフ…個人トレーダーの資金はすべていただくぞ」
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="relative w-24 h-14 flex items-end justify-center overflow-visible">
+          <svg id="instSvg" viewBox="0 0 100 90" class="w-20 h-14 inst-transition" style="transform: scaleX(1.15) scaleY(1.0);">
+            <ellipse id="instAura" cx="50" cy="52" rx="44" ry="34" fill="#18181B" opacity="0.7" />
+            <path d="M18 85 C18 46, 30 38, 50 38 C70 38, 82 46, 82 85 Z" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <polygon points="43,39 57,39 50,58" fill="#E2E8F0" />
+            <polygon points="48,42 52,42 53,62 50,66 47,62" fill="#18181B" />
+            <circle cx="50" cy="24" r="16" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <g id="instFaceStrong">
+              <polygon points="40,20 47,23 41,25" fill="#FFFFFF" />
+              <polygon points="60,20 53,23 59,25" fill="#FFFFFF" />
+              <path d="M41 29 L44 32 L47 29 L50 32 L53 29 L56 32 L59 29" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" />
+            </g>
+            <g id="instFaceSad" style="display: none;">
+              <path d="M39 24 Q43 21 47 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M53 24 Q57 21 61 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M43 32 Q50 27 57 32" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- i-SPEED風 1画面トレードエリア -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold text-slate-200">板情報 (Order Book)</h2>
+            <span class="text-[10px] text-slate-500 font-mono-num">気配 / 数量</span>
+          </div>
+          <div id="orderBookEl" class="flex flex-col gap-0.5 text-[11px] font-mono-num"></div>
+        </div>
+
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold text-slate-200">歩み値 (Time &amp; Sales)</h2>
+            <span class="text-[10px] text-slate-500 font-mono-num">時刻 / 価格 / 出来高</span>
+          </div>
+          <div id="tapeEl" class="flex flex-col gap-1 text-[11px] font-mono-num max-h-44 overflow-hidden"></div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 flex flex-col gap-3">
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div class="flex items-center gap-3">
+              <span class="font-semibold text-slate-200">📈 5分間リアルタイムチャート</span>
+              <span id="impulseAlertBadge" class="hidden px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold animate-pulse">
+                ⚡ インパルス応答発動！
+              </span>
+            </div>
+            <div class="font-mono-num text-[11px] text-slate-400">適用倍率: <span id="activeLevText" class="text-emerald-400 font-bold">10倍</span></div>
+          </div>
+          <div id="chartContainer" class="relative w-full h-64 sm:h-72 rounded-lg overflow-hidden bg-[#0A0A0B] border border-slate-800/80">
+            <canvas id="priceCanvas" class="block w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col gap-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400">取引数量:</span>
+              <div id="qtyButtons" class="flex items-center gap-1.5">
+                <button type="button" data-qty="100" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">100</button>
+                <button type="button" data-qty="500" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">500</button>
+                <button type="button" data-qty="1000" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">1,000</button>
+              </div>
+            </div>
+
+            <div id="positionBadge" class="text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-mono-num">
+              ポジションなし（待機中）
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <button id="buyBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-sm sm:text-base bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg shadow-blue-950/40 transition active:scale-[0.99]">
+              買建 (Long) <span class="hidden sm:inline text-xs font-normal opacity-75">[B]</span>
+            </button>
+            <button id="sellBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-sm sm:text-base bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg shadow-rose-950/40 transition active:scale-[0.99]">
+              売建 (Short) <span class="hidden sm:inline text-xs font-normal opacity-75">[S]</span>
+            </button>
+            <button id="closeBtn" type="button" disabled class="py-3 px-4 rounded-xl font-bold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-lg shadow-emerald-950/40 transition active:scale-[0.99]">
+              決済 (Close) <span class="hidden sm:inline text-xs font-normal opacity-75">[C]</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ビュー2：Rakuten Scalping Analyzer スコア画面 -->
+  <section id="scoreView" class="hidden flex-1 max-w-6xl w-full mx-auto p-4 flex flex-col gap-5">
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">🦘</span>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-white">スキャルピング総合分析スコア</h2>
+            <span id="scoreClearBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">CLEAR!</span>
+          </div>
+          <p id="scoreSubtitle" class="text-xs text-slate-400">過去30回累計売買代金: ¥0</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="copyReportBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          📋 コピー
+        </button>
+        <button id="downloadReportBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          💾 .md保存
+        </button>
+        <button id="playAgainBtn" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          ▶ 次のゲームを始める
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">実現損益合計</span>
+          <span id="kpiPnlBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">PROFIT</span>
+        </div>
+        <div id="kpiNetProfit" class="text-2xl font-bold font-mono-num text-emerald-400">+¥0</div>
+        <div class="text-[11px] font-mono-num text-slate-400 flex justify-between">
+          <span>WIN: <span id="kpiGrossWin" class="text-emerald-400">¥0</span></span>
+          <span>LOSS: <span id="kpiGrossLoss" class="text-rose-400">¥0</span></span>
+        </div>
+      </div>
+
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-2">
+        <div class="text-xs text-slate-400">勝率 (Win Rate)</div>
+        <div id="kpiWinRate" class="text-2xl font-bold font-mono-num text-white">0.0%</div>
+        <div id="kpiWinLossCount" class="text-[11px] font-mono-num text-slate-400">総取引 0回 (0W / 0L)</div>
+      </div>
+
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">プロフィットファクター</span>
+          <span id="kpiPfBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">-</span>
+        </div>
+        <div id="kpiPfValue" class="text-2xl font-bold font-mono-num text-white">0.00</div>
+        <div class="text-[11px] text-slate-400">総利益 ÷ 総損失</div>
+      </div>
+
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-2">
+        <div class="text-xs text-slate-400">平均保有時間 &amp; 取引効率</div>
+        <div id="kpiAvgHold" class="text-2xl font-bold font-mono-num text-white">0.0秒</div>
+        <div class="text-[11px] font-mono-num text-slate-400 flex justify-between">
+          <span>AVG WIN: <span id="kpiAvgWin" class="text-emerald-400">¥0</span></span>
+          <span>AVG LOSS: <span id="kpiAvgLoss" class="text-rose-400">¥0</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col gap-2">
+        <h3 class="text-xs font-bold text-slate-200">資産累積損益曲線 (Cumulative P&amp;L)</h3>
+        <div class="relative h-60">
+          <canvas id="cumPnlChart"></canvas>
+        </div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col gap-2">
+        <h3 class="text-xs font-bold text-slate-200">保有時間レンジ別の損益 &amp; 勝率</h3>
+        <div class="relative h-60">
+          <canvas id="holdingChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col gap-2">
+      <h3 class="text-xs font-bold text-slate-200">取引の往復別明細（ラウンドトリップ一覧）</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono-num whitespace-nowrap">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2 pr-3">#</th>
+              <th class="py-2 pr-3">通貨</th>
+              <th class="py-2 pr-3">売買</th>
+              <th class="py-2 pr-3">エントリー</th>
+              <th class="py-2 pr-3">イグジット</th>
+              <th class="py-2 pr-3 text-right">保有秒</th>
+              <th class="py-2 pr-3 text-right">数量</th>
+              <th class="py-2 pr-3 text-right">平均建値</th>
+              <th class="py-2 pr-3 text-right">平均決済</th>
+              <th class="py-2 pr-3 text-right">値幅</th>
+              <th class="py-2 text-right">損益</th>
+            </tr>
+          </thead>
+          <tbody id="roundTripBody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-emerald-400">🦘 マスター・ルーのデイトレーディングカルテ（数理サマリー）</h3>
+        <span id="copyToast" class="hidden text-[11px] text-emerald-300">クリップボードにコピーしました！</span>
+      </div>
+      <div id="katexFormulaBox" class="bg-slate-900/70 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 overflow-x-auto"></div>
+      <div id="coachKarteBody" class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap bg-[#0A0A0B] border border-slate-800/80 rounded-lg p-4"></div>
+    </div>
+  </section>
+
+  <!-- 初回起動時 注意事項・免責事項モーダル -->
+  <div id="disclaimerModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0F0F11] border border-amber-500/40 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">⚠️</span>
+          <h2 class="text-sm sm:text-base font-bold text-white">ゲームを始める前に（注意事項・免責事項）</h2>
+        </div>
+        <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">教育・娯楽リズムゲーム</span>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex flex-col gap-4 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <!-- 初回起動時の短い表示 -->
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-amber-100 font-medium space-y-1">
+          <p>このゲームは架空の動物コインを題材にしたリズムゲームです。</p>
+          <p>ゲーム内の価格や取引は演出であり、実際の金融商品とは関係ありません。</p>
+          <p>実際の投資・FX・暗号資産取引を行う場合は、必ずご自身の判断と責任において行ってください。</p>
+          <p>本ゲームは投資助言を目的とするものではありません。</p>
+        </div>
+
+        <!-- 詳細全文 -->
+        <div class="space-y-4 text-xs text-slate-300 bg-[#0A0A0B] border border-slate-800 rounded-xl p-4">
+          <div>
+            <h3 class="font-bold text-white text-sm mb-1.5">注意事項：本ゲームについて</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>本アプリは、架空の「動物コイン」をテーマにしたリズムゲームです。</li>
+              <li>ゲーム内で表示される価格チャート、売買演出、損益表示などはすべてゲーム上の演出であり、実際のFX、株式、暗号資産等の金融取引とは関係ありません。</li>
+              <li>本ゲームは娯楽を目的として提供されるものであり、投資助言や金融商品の勧誘を目的とするものではありません。</li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="font-bold text-white text-sm mb-1.5">実際の投資について</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>実際の投資、FX、株式、暗号資産等の取引を行う際は、ご自身の判断と責任において行ってください。</li>
+              <li>投資には元本割れや損失のリスクが伴います。本ゲームで得た知識や経験が、実際の投資成果につながることを保証するものではありません。</li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="font-bold text-white text-sm mb-1.5">免責事項</h3>
+            <ul class="list-disc pl-5 space-y-1">
+              <li>本ゲームは教育・娯楽目的のリズムゲームです。</li>
+              <li>ゲーム内の価格変動、チャート、ランキング、取引演出などは架空のものであり、実際の金融市場の値動きや将来の投資成果を示唆するものではありません。</li>
+              <li>開発者および運営者は、本ゲームの利用または本ゲーム内の情報を参考として行われた実際の投資、FX、株式、暗号資産その他の金融取引により生じた損失について、一切の責任を負いません。</li>
+              <li>実際の投資判断は利用者ご自身の責任において行ってください。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 border-t border-slate-800 bg-slate-900/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input id="skipDisclaimerCheck" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500" />
+          <span>次回からこの確認を省略する</span>
+        </label>
+        <button id="acceptDisclaimerBtn" type="button" class="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-lg shadow-emerald-950/50">
+          内容を理解してゲームを始める
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- フッター -->
+  <footer class="border-t border-slate-800/80 py-3 px-4 text-center text-[11px] text-slate-500">
+    F(X): Beat the Market | プレイ履歴・売買代金はお使いのブラウザ内のみに保存され、外部サーバーへ送信されません。
+  </footer>
+
+  <script>
+    const INITIAL_BALANCE = 100000;
+    const INITIAL_INST_FUND = 100000;
+    const SESSION_SECONDS = 60;
+    const MAX_POINTS = 140;
+    const STORAGE_KEY = 'factor_x_progress_v1';
+
+    const CURRENCIES = {
+      tanuki: {
+        name: 'Tanuki-￥', icon: '🦝', base: 100.0, step: 0.05,
+        traitTitle: '化かし上手な慎重派',
+        traitDesc: '小〜中幅スパイクを出してすぐ戻る（速減衰 τ=1.2）',
+        impulseLabel: '⚡ 🦝タヌキの化かしスパイク！',
+        freqMult: 1.0, magMult: 0.9, tau: 1.2, doubleChance: 0.1
+      },
+      eagle: {
+        name: 'Bald-Eagle-＄', icon: '🦅', base: 150.0, step: 0.05,
+        traitTitle: '王道・急襲ハンター',
+        traitDesc: '頻度は控えめだが一撃が巨大な急騰・急落（振幅 1.6x）',
+        impulseLabel: '⚡ 🦅鷲の急襲ブレイク発動！',
+        freqMult: 0.75, magMult: 1.6, tau: 2.8, doubleChance: 0.05
+      },
+      koala: {
+        name: 'Koala-＄', icon: '🐨', base: 95.0, step: 0.05,
+        traitTitle: 'マイペースな粘り型',
+        traitDesc: '初速は穏やかだが余韻が長く元に戻りにくい（τ=4.6）',
+        impulseLabel: '⚡ 🐨コアラの粘りトレンド！',
+        freqMult: 0.85, magMult: 0.85, tau: 4.6, doubleChance: 0.0
+      },
+      panda: {
+        name: 'Panda-元', icon: '🐼', base: 20.0, step: 0.02,
+        traitTitle: '気まぐれ・連続ラッシュ型',
+        traitDesc: '高頻度で発動し、時に逆方向へ連発するトリッキー型',
+        impulseLabel: '⚡ 🐼パンダの気まぐれ連撃！',
+        freqMult: 1.65, magMult: 1.1, tau: 1.9, doubleChance: 0.45
+      }
+    };
+
+    const CURRENCY_KEYS = Object.keys(CURRENCIES);
+
+    const UNLOCK_RULES = [
+      { lev: 1, reqLevel: 0, reqTurnover: 0 },
+      { lev: 10, reqLevel: 0, reqTurnover: 0 },
+      { lev: 25, reqLevel: 1, reqTurnover: 300000 },
+      { lev: 50, reqLevel: 2, reqTurnover: 1500000 },
+      { lev: 100, reqLevel: 3, reqTurnover: 5000000 }
+    ];
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            recentTurnovers: Array.isArray(parsed.recentTurnovers) ? parsed.recentTurnovers.slice(-30) : [],
+            clearedLevels: Array.isArray(parsed.clearedLevels) ? parsed.clearedLevels : []
+          };
+        }
+      } catch (e) {}
+      return { recentTurnovers: [], clearedLevels: [] };
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      } catch (e) {}
+    }
+
+    let progress = loadProgress();
+    let cumChartInstance = null;
+    let holdChartInstance = null;
+    let lastKarteMarkdown = '';
+
+    let state = {
+      currencyKey: 'tanuki',
+      instCurrencyMode: 'random',
+      activeInstCurrencyKey: 'eagle',
+      level: 1,
+      leverage: 10,
+      t: 0,
+      prices: [],
+      impulses: [],
+      currentPrice: 100.0,
+      prevPrice: 100.0,
+      balance: INITIAL_BALANCE,
+      instFund: INITIAL_INST_FUND,
+      realizedPnl: 0,
+      sessionTurnover: 0,
+      orderQty: 1000,
+      position: null,
+      roundTrips: [],
+      tape: [],
+      timeLeft: SESSION_SECONDS,
+      tickCount: 0,
+      paused: false,
+      ended: false,
+      soundOn: true,
+      timerId: null
+    };
+
+    // --- DOM ---
+    const gameView = document.getElementById('gameView');
+    const scoreView = document.getElementById('scoreView');
+    const headerControls = document.getElementById('headerControls');
+    const guideToggleBtn = document.getElementById('guideToggleBtn');
+    const disclaimerBtn = document.getElementById('disclaimerBtn');
+    const disclaimerModal = document.getElementById('disclaimerModal');
+    const acceptDisclaimerBtn = document.getElementById('acceptDisclaimerBtn');
+    const skipDisclaimerCheck = document.getElementById('skipDisclaimerCheck');
+    const guidePanel = document.getElementById('guidePanel');
+    const canvas = document.getElementById('priceCanvas');
+    const ctx = canvas.getContext('2d');
+    const chartContainer = document.getElementById('chartContainer');
+    const timerEl = document.getElementById('timerEl');
+    const finishGameBtn = document.getElementById('finishGameBtn');
+    const priceLabelEl = document.getElementById('priceLabelEl');
+    const currentPriceEl = document.getElementById('currentPriceEl');
+    const balanceEl = document.getElementById('balanceEl');
+    const unrealizedPnlEl = document.getElementById('unrealizedPnlEl');
+    const realizedStatsEl = document.getElementById('realizedStatsEl');
+    const playerAvatarEl = document.getElementById('playerAvatarEl');
+    const playerTitleEl = document.getElementById('playerTitleEl');
+    const coachLiveMsg = document.getElementById('coachLiveMsg');
+    const instCurrencySelect = document.getElementById('instCurrencySelect');
+    const instTraitDesc = document.getElementById('instTraitDesc');
+    const instCurrencyBadge = document.getElementById('instCurrencyBadge');
+    const impulseAlertBadge = document.getElementById('impulseAlertBadge');
+    const activeLevText = document.getElementById('activeLevText');
+    const turnoverProgressText = document.getElementById('turnoverProgressText');
+    const unlockHintText = document.getElementById('unlockHintText');
+    const positionBadge = document.getElementById('positionBadge');
+    const buyBtn = document.getElementById('buyBtn');
+    const sellBtn = document.getElementById('sellBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const orderBookEl = document.getElementById('orderBookEl');
+    const tapeEl = document.getElementById('tapeEl');
+    const instFundText = document.getElementById('instFundText');
+    const instFundBar = document.getElementById('instFundBar');
+    const instSpeech = document.getElementById('instSpeech');
+    const instSvg = document.getElementById('instSvg');
+    const instAura = document.getElementById('instAura');
+    const instFaceStrong = document.getElementById('instFaceStrong');
+    const instFaceSad = document.getElementById('instFaceSad');
+
+    // スコア画面DOM
+    const scoreClearBadge = document.getElementById('scoreClearBadge');
+    const scoreSubtitle = document.getElementById('scoreSubtitle');
+    const kpiPnlBadge = document.getElementById('kpiPnlBadge');
+    const kpiNetProfit = document.getElementById('kpiNetProfit');
+    const kpiGrossWin = document.getElementById('kpiGrossWin');
+    const kpiGrossLoss = document.getElementById('kpiGrossLoss');
+    const kpiWinRate = document.getElementById('kpiWinRate');
+    const kpiWinLossCount = document.getElementById('kpiWinLossCount');
+    const kpiPfBadge = document.getElementById('kpiPfBadge');
+    const kpiPfValue = document.getElementById('kpiPfValue');
+    const kpiAvgHold = document.getElementById('kpiAvgHold');
+    const kpiAvgWin = document.getElementById('kpiAvgWin');
+    const kpiAvgLoss = document.getElementById('kpiAvgLoss');
+    const roundTripBody = document.getElementById('roundTripBody');
+    const katexFormulaBox = document.getElementById('katexFormulaBox');
+    const coachKarteBody = document.getElementById('coachKarteBody');
+    const copyReportBtn = document.getElementById('copyReportBtn');
+    const downloadReportBtn = document.getElementById('downloadReportBtn');
+    const copyToast = document.getElementById('copyToast');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    // --- 効果音 ---
+    let audioCtx = null;
+    function playTone(freq, duration, type = 'sine') {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function resolveInstCurrency() {
+      if (state.instCurrencyMode === 'random') {
+        const idx = Math.floor(Math.random() * CURRENCY_KEYS.length);
+        state.activeInstCurrencyKey = CURRENCY_KEYS[idx];
+      } else {
+        state.activeInstCurrencyKey = state.instCurrencyMode;
+      }
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+      instCurrencyBadge.textContent = `${instCur.icon} ${instCur.name} (${instCur.traitTitle})`;
+      instTraitDesc.textContent = `${instCur.icon} ${instCur.traitDesc}`;
+      impulseAlertBadge.textContent = instCur.impulseLabel;
+    }
+
+    function computePrice(t) {
+      const cur = CURRENCIES[state.currencyKey];
+      let val = cur.base;
+      if (state.level === 1) {
+        val += 2.2 * Math.sin(t * 0.22);
+      } else if (state.level === 2) {
+        val += 2.4 * Math.sin(t * 0.24) + 0.9 * Math.sin(t * 0.62 + 1.0);
+        val += (Math.random() - 0.5) * 0.16;
+      } else {
+        val += 2.6 * Math.sin(t * 0.28) + 1.2 * Math.sin(t * 0.75 + 0.4) + 0.6 * Math.cos(t * 1.15);
+        val += (Math.random() - 0.5) * 0.32;
+      }
+
+      let activeImpulse = false;
+      state.impulses.forEach((imp) => {
+        const dt = t - imp.startT;
+        if (dt >= 0 && dt < 16) {
+          val += imp.magnitude * Math.exp(-dt / imp.tau);
+          if (dt < 2.2) activeImpulse = true;
+        }
+      });
+
+      if (activeImpulse) {
+        impulseAlertBadge.classList.remove('hidden');
+        coachLiveMsg.textContent = '🦘 マスター・ルー: インパルス発動！勢いに注意！';
+      } else {
+        impulseAlertBadge.classList.add('hidden');
+      }
+
+      return Number(Math.max(1.0, val).toFixed(2));
+    }
+
+    function maybeTriggerImpulse() {
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+      const baseProb = state.level === 1 ? 0.008 : state.level === 2 ? 0.025 : 0.048;
+      const prob = baseProb * instCur.freqMult;
+
+      if (Math.random() < prob) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const baseMag = state.level === 1 ? 1.1 : state.level === 2 ? 2.1 : 3.1;
+        const mag = baseMag * instCur.magMult * dir;
+        state.impulses.push({ startT: state.t, magnitude: mag, tau: instCur.tau });
+
+        if (Math.random() < instCur.doubleChance) {
+          const counterDir = Math.random() < 0.7 ? -dir : dir;
+          state.impulses.push({ startT: state.t + 1.0, magnitude: mag * 0.75 * counterDir, tau: instCur.tau * 0.8 });
+        }
+
+        if (state.impulses.length > 8) state.impulses.shift();
+        playTone(dir > 0 ? 660 : 300, 0.1, 'square');
+      }
+    }
+
+    function formatYen(value) {
+      const rounded = Math.round(value);
+      const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+      return `${sign}¥${Math.abs(rounded).toLocaleString('ja-JP')}`;
+    }
+
+    function calcUnrealizedPnl() {
+      if (!state.position) return 0;
+      const diff = state.position.side === 'LONG'
+        ? state.currentPrice - state.position.entryPrice
+        : state.position.entryPrice - state.currentPrice;
+      return diff * state.position.qty * (state.leverage / 10);
+    }
+
+    function getTotalTurnover30() {
+      return progress.recentTurnovers.reduce((acc, v) => acc + v, 0);
+    }
+
+    function isLeverageUnlocked(lev) {
+      const rule = UNLOCK_RULES.find((r) => r.lev === lev);
+      if (!rule) return false;
+      if (rule.reqLevel === 0) return true;
+      return progress.clearedLevels.includes(rule.reqLevel) && getTotalTurnover30() >= rule.reqTurnover;
+    }
+
+    function renderProgressControls() {
+      const total = getTotalTurnover30();
+      turnoverProgressText.textContent = `30回累計: ¥${Math.round(total).toLocaleString('ja-JP')}`;
+
+      [1, 2, 3].forEach((lv) => {
+        const el = document.getElementById(`lvlLabel${lv}`);
+        if (el) {
+          const names = { 1: 'Lv.1 初級', 2: 'Lv.2 中級', 3: 'Lv.3 上級' };
+          el.textContent = progress.clearedLevels.includes(lv) ? `${names[lv]} ✓` : names[lv];
+        }
+      });
+
+      document.querySelectorAll('.lev-btn').forEach((btn) => {
+        const lev = Number(btn.dataset.lev);
+        const unlocked = isLeverageUnlocked(lev);
+        const active = state.leverage === lev;
+        if (!unlocked) {
+          btn.disabled = true;
+          btn.textContent = `🔒${lev}x`;
+          btn.className = 'lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-950 text-slate-600 border border-slate-800 cursor-not-allowed';
+        } else {
+          btn.disabled = false;
+          btn.textContent = `${lev}x`;
+          btn.className = active
+            ? 'lev-btn py-1.5 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold'
+            : 'lev-btn py-1.5 rounded text-xs font-mono-num bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+        }
+      });
+
+      const nextLocked = UNLOCK_RULES.find((r) => !isLeverageUnlocked(r.lev));
+      unlockHintText.textContent = nextLocked
+        ? `次(${nextLocked.lev}倍): Lv.${nextLocked.reqLevel}クリア & 累計¥${nextLocked.reqTurnover.toLocaleString('ja-JP')}`
+        : '🎉 最大信用倍率 100倍 解放済み！';
+      activeLevText.textContent = `${state.leverage}倍`;
+    }
+
+    function renderOrderBook() {
+      const cur = CURRENCIES[state.currencyKey];
+      const p = state.currentPrice;
+      const step = cur.step;
+      const asks = [];
+      const bids = [];
+
+      for (let i = 4; i >= 1; i--) {
+        const price = Number((Math.round(p / step) * step + i * step).toFixed(2));
+        const vol = Math.floor(200 + Math.abs(Math.sin(state.t + i * 1.7)) * 1800);
+        asks.push({ price, vol });
+      }
+      for (let i = 1; i <= 4; i++) {
+        const price = Number((Math.round(p / step) * step - i * step).toFixed(2));
+        const vol = Math.floor(200 + Math.abs(Math.cos(state.t + i * 1.3)) * 1800);
+        bids.push({ price, vol });
+      }
+
+      const maxVol = 2000;
+      let html = '';
+      asks.forEach((row) => {
+        const pct = Math.min(100, Math.round((row.vol / maxVol) * 100));
+        html += `
+          <div class="relative flex justify-between items-center px-2 py-0.5 rounded bg-slate-900/40 overflow-hidden">
+            <div class="absolute right-0 top-0 bottom-0 bg-rose-500/15" style="width:${pct}%"></div>
+            <span class="relative text-rose-400 font-semibold">${row.price.toFixed(2)}</span>
+            <span class="relative text-slate-300">${row.vol.toLocaleString()}</span>
+          </div>`;
+      });
+      html += `
+        <div class="flex justify-between items-center px-2 py-1 my-0.5 rounded bg-emerald-500/15 border border-emerald-500/30">
+          <span class="text-emerald-300 font-bold">現在値</span>
+          <span class="text-white font-bold">${p.toFixed(2)}</span>
+        </div>`;
+      bids.forEach((row) => {
+        const pct = Math.min(100, Math.round((row.vol / maxVol) * 100));
+        html += `
+          <div class="relative flex justify-between items-center px-2 py-0.5 rounded bg-slate-900/40 overflow-hidden">
+            <div class="absolute right-0 top-0 bottom-0 bg-blue-500/15" style="width:${pct}%"></div>
+            <span class="relative text-blue-400 font-semibold">${row.price.toFixed(2)}</span>
+            <span class="relative text-slate-300">${row.vol.toLocaleString()}</span>
+          </div>`;
+      });
+      orderBookEl.innerHTML = html;
+    }
+
+    function pushTape(price, isUp) {
+      const timeStr = new Date().toTimeString().slice(0, 8);
+      const vol = (Math.floor(Math.random() * 9) + 1) * 100;
+      state.tape.unshift({ timeStr, price, vol, isUp });
+      if (state.tape.length > 9) state.tape.pop();
+
+      tapeEl.innerHTML = state.tape.map((item) => {
+        const color = item.isUp ? 'text-emerald-400' : 'text-rose-400';
+        const arrow = item.isUp ? '▲' : '▼';
+        return `
+          <div class="flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/50">
+            <span class="text-slate-500">${item.timeStr}</span>
+            <span class="font-semibold ${color}">${arrow} ${item.price.toFixed(2)}</span>
+            <span class="text-slate-300">${item.vol}</span>
+          </div>`;
+      }).join('');
+    }
+
+    function updateInstitutionVisual() {
+      const ratio = Math.max(0, state.instFund / INITIAL_INST_FUND);
+      const pct = Math.round(ratio * 100);
+      instFundText.textContent = `¥${Math.max(0, Math.round(state.instFund)).toLocaleString('ja-JP')} (${pct}%)`;
+      instFundBar.style.width = `${Math.min(100, pct)}%`;
+
+      const scaleX = Math.max(0.45, Math.min(1.65, 0.45 + ratio * 0.75));
+      const scaleY = ratio < 0.35 ? 0.92 : 1.0;
+      instSvg.style.transform = `scaleX(${scaleX.toFixed(2)}) scaleY(${scaleY})`;
+
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+      if (ratio <= 0.35) {
+        instFaceStrong.style.display = 'none';
+        instFaceSad.style.display = 'block';
+        instAura.setAttribute('opacity', '0.15');
+        instSpeech.textContent = ratio <= 0 ? '「ぐはっ…資金が底をついた…」' : '「うう…個人トレーダーが強すぎる…」';
+        instSpeech.className = 'text-[11px] text-emerald-400 text-center truncate font-semibold';
+      } else {
+        instFaceStrong.style.display = 'block';
+        instFaceSad.style.display = 'none';
+        instAura.setAttribute('opacity', Math.min(0.9, 0.35 + ratio * 0.4).toFixed(2));
+        instSpeech.textContent = `「${instCur.name}の${instCur.traitTitle}で振り落としてやる！」`;
+        instSpeech.className = 'text-[11px] text-slate-400 text-center truncate';
+      }
+    }
+
+    function resizeCanvas() {
+      if (gameView.classList.contains('hidden')) return;
+      const rect = chartContainer.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawChart();
+    }
+
+    function drawChart() {
+      const width = chartContainer.clientWidth;
+      const height = chartContainer.clientHeight;
+      if (width <= 0 || height <= 0) return;
+
+      ctx.clearRect(0, 0, width, height);
+      const prices = state.prices;
+      if (prices.length < 2) return;
+
+      const padTop = 18;
+      const padBottom = 18;
+      const padRight = 54;
+      const plotW = width - padRight;
+      const plotH = height - padTop - padBottom;
+
+      let minP = Math.min(...prices);
+      let maxP = Math.max(...prices);
+      if (state.position) {
+        minP = Math.min(minP, state.position.entryPrice);
+        maxP = Math.max(maxP, state.position.entryPrice);
+      }
+      const margin = Math.max(0.5, (maxP - minP) * 0.15);
+      minP -= margin;
+      maxP += margin;
+      const range = maxP - minP || 1;
+
+      const toY = (p) => padTop + plotH - ((p - minP) / range) * plotH;
+      const toX = (i) => (i / (MAX_POINTS - 1)) * plotW;
+
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 1;
+      ctx.font = '11px JetBrains Mono, monospace';
+      ctx.fillStyle = '#64748B';
+      for (let g = 0; g <= 4; g++) {
+        const y = padTop + (plotH * g) / 4;
+        const pVal = maxP - (range * g) / 4;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotW, y);
+        ctx.stroke();
+        ctx.fillText(pVal.toFixed(2), plotW + 6, y + 4);
+      }
+
+      if (state.position) {
+        const entryY = toY(state.position.entryPrice);
+        ctx.save();
+        ctx.strokeStyle = '#F59E0B';
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, entryY);
+        ctx.lineTo(plotW, entryY);
+        ctx.stroke();
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillText(`建 ${state.position.entryPrice.toFixed(2)}`, 8, entryY - 5);
+        ctx.restore();
+      }
+
+      const startIndex = MAX_POINTS - prices.length;
+      ctx.beginPath();
+      prices.forEach((p, idx) => {
+        const x = toX(startIndex + idx);
+        const y = toY(p);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      const lastX = toX(startIndex + prices.length - 1);
+      const lastY = toY(state.currentPrice);
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#34D399';
+      ctx.fill();
+    }
+
+    function updateUI() {
+      const cur = CURRENCIES[state.currencyKey];
+      priceLabelEl.textContent = `現在価格 (${cur.name})`;
+      playerAvatarEl.textContent = cur.icon;
+      playerTitleEl.textContent = `あなた (${cur.name})`;
+
+      currentPriceEl.textContent = state.currentPrice.toFixed(2);
+      balanceEl.textContent = `¥${Math.round(state.balance).toLocaleString('ja-JP')}`;
+      timerEl.textContent = state.timeLeft;
+
+      const unrealized = calcUnrealizedPnl();
+      if (!state.position) {
+        unrealizedPnlEl.textContent = '±¥0';
+        unrealizedPnlEl.className = 'text-lg sm:text-xl font-bold font-mono-num text-slate-400';
+      } else {
+        unrealizedPnlEl.textContent = formatYen(unrealized);
+        unrealizedPnlEl.className = `text-lg sm:text-xl font-bold font-mono-num ${unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        if (unrealized > 1500) {
+          coachLiveMsg.textContent = '🦘 マスター・ルー: いい含み益だ！欲張らず利確も意識！';
+        } else if (unrealized < -1500) {
+          coachLiveMsg.textContent = '🦘 マスター・ルー: 逆行してるぞ！お祈りせず早めの損切りを！';
+        }
+      }
+
+      const realizedColor = state.realizedPnl > 0 ? 'text-emerald-400' : state.realizedPnl < 0 ? 'text-rose-400' : 'text-slate-300';
+      realizedStatsEl.innerHTML = `<span class="text-amber-300">¥${Math.round(state.sessionTurnover).toLocaleString('ja-JP')}</span> / <span class="${realizedColor}">${formatYen(state.realizedPnl)}</span>`;
+
+      if (state.position) {
+        const isLong = state.position.side === 'LONG';
+        positionBadge.textContent = `${isLong ? '買建中' : '売建中'} ${state.position.qty.toLocaleString()} @ ${state.position.entryPrice.toFixed(2)}`;
+        positionBadge.className = `text-xs px-3 py-1.5 rounded-lg border font-mono-num ${isLong ? 'bg-blue-500/15 border-blue-500/40 text-blue-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}`;
+        buyBtn.disabled = true;
+        sellBtn.disabled = true;
+        closeBtn.disabled = state.ended;
+      } else {
+        positionBadge.textContent = 'ポジションなし（待機中）';
+        positionBadge.className = 'text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-mono-num';
+        buyBtn.disabled = state.ended;
+        sellBtn.disabled = state.ended;
+        closeBtn.disabled = true;
+      }
+
+      updateInstitutionVisual();
+      renderProgressControls();
+    }
+
+    function openPosition(side) {
+      if (state.position || state.paused || state.ended) return;
+      state.position = {
+        side,
+        entryPrice: state.currentPrice,
+        qty: state.orderQty,
+        entryTimeMs: Date.now(),
+        entryTimeStr: new Date().toTimeString().slice(0, 8)
+      };
+      state.sessionTurnover += Math.round(state.currentPrice * state.orderQty);
+      coachLiveMsg.textContent = side === 'LONG'
+        ? '🦘 マスター・ルー: 買いエントリー！波の頂点を見極めよう。'
+        : '🦘 マスター・ルー: 売りエントリー！下げの勢いに乗ろう。';
+      playTone(side === 'LONG' ? 520 : 440, 0.08, 'triangle');
+      updateUI();
+      drawChart();
+    }
+
+    function closePosition() {
+      if (!state.position) return;
+      const pnl = Math.round(calcUnrealizedPnl());
+      const exitPrice = state.currentPrice;
+      const exitTimeMs = Date.now();
+      const exitTimeStr = new Date().toTimeString().slice(0, 8);
+      const holdingSeconds = Math.max(0.2, Number(((exitTimeMs - state.position.entryTimeMs) / 1000).toFixed(1)));
+      const priceDiff = state.position.side === 'LONG'
+        ? Number((exitPrice - state.position.entryPrice).toFixed(2))
+        : Number((state.position.entryPrice - exitPrice).toFixed(2));
+
+      state.balance += pnl;
+      state.realizedPnl += pnl;
+      state.sessionTurnover += Math.round(exitPrice * state.position.qty);
+      state.instFund = Math.max(0, state.instFund - pnl * 10);
+
+      if (pnl >= 0) {
+        playTone(784, 0.14, 'sine');
+        coachLiveMsg.textContent = `🦘 マスター・ルー: ナイス利確！(${formatYen(pnl)})`;
+      } else {
+        playTone(220, 0.18, 'sawtooth');
+        coachLiveMsg.textContent = '🦘 マスター・ルー: ナイス損切り！次の波に切り替えよう。';
+      }
+
+      state.roundTrips.push({
+        tradeNo: state.roundTrips.length + 1,
+        symbol: CURRENCIES[state.currencyKey].name,
+        side: state.position.side === 'LONG' ? '買建' : '売建',
+        entryTimeStr: state.position.entryTimeStr,
+        exitTimeStr,
+        holdingSeconds,
+        quantity: state.position.qty,
+        avgEntryPrice: state.position.entryPrice,
+        avgExitPrice: exitPrice,
+        priceDiff,
+        profit: pnl
+      });
+
+      state.position = null;
+      updateUI();
+      drawChart();
+    }
+
+    function buildTradeAnalytics(trades) {
+      const totalTrades = trades.length;
+      const winning = trades.filter((t) => t.profit > 0);
+      const losing = trades.filter((t) => t.profit <= 0);
+      const winningTrades = winning.length;
+      const losingTrades = losing.length;
+      const winRate = totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0;
+
+      const grossProfit = winning.reduce((s, t) => s + t.profit, 0);
+      const grossLoss = Math.abs(losing.reduce((s, t) => s + t.profit, 0));
+      const netProfit = trades.reduce((s, t) => s + t.profit, 0);
+      const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? 99.9 : 0);
+
+      const avgProfit = winningTrades > 0 ? grossProfit / winningTrades : 0;
+      const avgLoss = losingTrades > 0 ? grossLoss / losingTrades : 0;
+      const avgHoldingSec = totalTrades > 0
+        ? trades.reduce((s, t) => s + t.holdingSeconds, 0) / totalTrades
+        : 0;
+
+      const buckets = [
+        { label: '5秒未満', min: 0, max: 5 },
+        { label: '5-15秒', min: 5, max: 15 },
+        { label: '15-30秒', min: 15, max: 30 },
+        { label: '30秒以上', min: 30, max: Infinity }
+      ];
+      const holdingStats = buckets.map((b) => {
+        const list = trades.filter((t) => t.holdingSeconds >= b.min && t.holdingSeconds < b.max);
+        const w = list.filter((t) => t.profit > 0).length;
+        return {
+          label: b.label,
+          pnl: list.reduce((s, t) => s + t.profit, 0),
+          winRate: list.length > 0 ? (w / list.length) * 100 : 0
+        };
+      });
+
+      return {
+        totalTrades,
+        winningTrades,
+        losingTrades,
+        winRate,
+        grossProfit,
+        grossLoss,
+        netProfit,
+        profitFactor,
+        avgProfit,
+        avgLoss,
+        avgHoldingSec,
+        holdingStats
+      };
+    }
+
+    function renderScoreDashboard(cleared) {
+      const analytics = buildTradeAnalytics(state.roundTrips);
+      const total30 = getTotalTurnover30();
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+
+      scoreClearBadge.textContent = cleared ? `Lv.${state.level} CLEAR!` : 'TRY AGAIN';
+      scoreClearBadge.className = cleared
+        ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300'
+        : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300';
+      scoreSubtitle.textContent = `あなた: ${CURRENCIES[state.currencyKey].name} vs 機関投資家: ${instCur.icon}${instCur.name} / 倍率: ${state.leverage}x / 累計売買代金: ¥${Math.round(total30).toLocaleString('ja-JP')}`;
+
+      kpiNetProfit.textContent = formatYen(analytics.netProfit);
+      kpiNetProfit.className = `text-2xl font-bold font-mono-num ${analytics.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      kpiPnlBadge.textContent = analytics.netProfit >= 0 ? 'PROFIT' : 'LOSS';
+      kpiPnlBadge.className = analytics.netProfit >= 0
+        ? 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300'
+        : 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300';
+      kpiGrossWin.textContent = `¥${Math.round(analytics.grossProfit).toLocaleString('ja-JP')}`;
+      kpiGrossLoss.textContent = `¥${Math.round(analytics.grossLoss).toLocaleString('ja-JP')}`;
+
+      kpiWinRate.textContent = `${analytics.winRate.toFixed(1)}%`;
+      kpiWinLossCount.textContent = `総取引 ${analytics.totalTrades}回 (${analytics.winningTrades}W / ${analytics.losingTrades}L)`;
+
+      const pf = analytics.profitFactor;
+      kpiPfValue.textContent = pf >= 99 ? '∞' : pf.toFixed(2);
+      if (pf >= 2.0) {
+        kpiPfBadge.textContent = 'プロフェッショナル';
+        kpiPfBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300';
+      } else if (pf >= 1.5) {
+        kpiPfBadge.textContent = '優秀なエッジ';
+        kpiPfBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300';
+      } else if (pf >= 1.0) {
+        kpiPfBadge.textContent = '改善点あり';
+        kpiPfBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300';
+      } else {
+        kpiPfBadge.textContent = '利小損大 (危険状態)';
+        kpiPfBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300';
+      }
+
+      kpiAvgHold.textContent = `${analytics.avgHoldingSec.toFixed(1)}秒`;
+      kpiAvgWin.textContent = `¥${Math.round(analytics.avgProfit).toLocaleString('ja-JP')}`;
+      kpiAvgLoss.textContent = `¥${Math.round(analytics.avgLoss).toLocaleString('ja-JP')}`;
+
+      if (state.roundTrips.length === 0) {
+        roundTripBody.innerHTML = '<tr><td colspan="11" class="py-4 text-center text-slate-500">このセッションでは約定がありませんでした。</td></tr>';
+      } else {
+        roundTripBody.innerHTML = state.roundTrips.map((rt) => {
+          const isLong = rt.side === '買建';
+          const sideBadge = isLong
+            ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">買建</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">売建</span>';
+          const diffColor = rt.priceDiff >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          const pnlColor = rt.profit >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          return `
+            <tr>
+              <td class="py-2 pr-3 text-slate-400">#${rt.tradeNo}</td>
+              <td class="py-2 pr-3 text-slate-200">${rt.symbol}</td>
+              <td class="py-2 pr-3">${sideBadge}</td>
+              <td class="py-2 pr-3 text-slate-400">${rt.entryTimeStr}</td>
+              <td class="py-2 pr-3 text-slate-400">${rt.exitTimeStr}</td>
+              <td class="py-2 pr-3 text-right">${rt.holdingSeconds.toFixed(1)}s</td>
+              <td class="py-2 pr-3 text-right">${rt.quantity.toLocaleString()}</td>
+              <td class="py-2 pr-3 text-right">${rt.avgEntryPrice.toFixed(2)}</td>
+              <td class="py-2 pr-3 text-right">${rt.avgExitPrice.toFixed(2)}</td>
+              <td class="py-2 pr-3 text-right ${diffColor}">${rt.priceDiff > 0 ? '+' : ''}${rt.priceDiff.toFixed(2)}</td>
+              <td class="py-2 text-right font-bold ${pnlColor}">${formatYen(rt.profit)}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      if (cumChartInstance) cumChartInstance.destroy();
+      if (holdChartInstance) holdChartInstance.destroy();
+
+      let acc = 0;
+      const cumLabels = state.roundTrips.map((r) => `#${r.tradeNo}`);
+      const cumData = state.roundTrips.map((r) => {
+        acc += r.profit;
+        return acc;
+      });
+
+      cumChartInstance = new Chart(document.getElementById('cumPnlChart'), {
+        type: 'line',
+        data: {
+          labels: cumLabels.length ? cumLabels : ['#0'],
+          datasets: [{
+            label: '累積損益 (円)',
+            data: cumData.length ? cumData : [0],
+            borderColor: '#10B981',
+            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#94A3B8' } } },
+          scales: {
+            x: { ticks: { color: '#64748B' }, grid: { color: '#1E293B' } },
+            y: { ticks: { color: '#64748B' }, grid: { color: '#1E293B' } }
+          }
+        }
+      });
+
+      holdChartInstance = new Chart(document.getElementById('holdingChart'), {
+        type: 'bar',
+        data: {
+          labels: analytics.holdingStats.map((h) => h.label),
+          datasets: [
+            {
+              label: '損益 (円)',
+              data: analytics.holdingStats.map((h) => h.pnl),
+              backgroundColor: analytics.holdingStats.map((h) => h.pnl >= 0 ? 'rgba(16, 185, 129, 0.6)' : 'rgba(244, 63, 94, 0.6)'),
+              yAxisID: 'y'
+            },
+            {
+              label: '勝率 (%)',
+              type: 'line',
+              data: analytics.holdingStats.map((h) => Math.round(h.winRate)),
+              borderColor: '#F59E0B',
+              backgroundColor: '#F59E0B',
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#94A3B8' } } },
+          scales: {
+            x: { ticks: { color: '#64748B' }, grid: { color: '#1E293B' } },
+            y: { position: 'left', ticks: { color: '#64748B' }, grid: { color: '#1E293B' } },
+            y1: { position: 'right', min: 0, max: 100, ticks: { color: '#F59E0B' }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+
+      const best = state.roundTrips.slice().sort((a, b) => b.profit - a.profit)[0];
+      const worst = state.roundTrips.slice().sort((a, b) => a.profit - b.profit)[0];
+      const ev = analytics.totalTrades > 0 ? Math.round(analytics.netProfit / analytics.totalTrades) : 0;
+      const pWin = (analytics.winRate / 100).toFixed(2);
+      const pLoss = (1 - analytics.winRate / 100).toFixed(2);
+
+      // KaTeX 数式描画
+      try {
+        if (window.katex) {
+          const latex = `EV = P_{\\text{win}} \\cdot \\overline{W} - P_{\\text{loss}} \\cdot \\overline{L} = (${pWin} \\times ${Math.round(analytics.avgProfit)}) - (${pLoss} \\times ${Math.round(analytics.avgLoss)}) = ${ev}\\text{ 円}`;
+          katexFormulaBox.innerHTML = window.katex.renderToString(latex, { throwOnError: false, displayMode: true });
+        } else {
+          katexFormulaBox.textContent = `1トレードあたり期待値 EV = ${formatYen(ev)}`;
+        }
+      } catch (e) {
+        katexFormulaBox.textContent = `1トレードあたり期待値 EV = ${formatYen(ev)}`;
+      }
+
+      lastKarteMarkdown = [
+        `## スキャルピング総合分析レポート（${CURRENCIES[state.currencyKey].name} vs 機関:${instCur.name} / Lv.${state.level}）`,
+        `**評価対象：ゲスト 殿**`,
+        ``,
+        `### 1. 全体収支および実績`,
+        `- 実現損益：${formatYen(analytics.netProfit)}（勝率 ${analytics.winRate.toFixed(1)}% / PF ${pf >= 99 ? '∞' : pf.toFixed(2)}）`,
+        `- 1トレードあたり期待値（EV）：${formatYen(ev)}`,
+        `- 敵の性格分析：${instCur.icon} ${instCur.name}（${instCur.traitTitle}：${instCur.traitDesc}）`,
+        ``,
+        `### 2. 詳細分析：勝てる場所と負ける場所`,
+        best ? `- 最も良かったトレードは #${best.tradeNo}（${best.side} / ${best.holdingSeconds}秒保有 / 値幅 ${best.priceDiff >= 0 ? '+' : ''}${best.priceDiff.toFixed(2)} / ${formatYen(best.profit)}）です。` : `- トレード履歴がありません。`,
+        worst && worst.profit < 0 ? `- 一方で #${worst.tradeNo}（${formatYen(worst.profit)}）では損失が膨らんでいます。機関投資家のインパルス（${instCur.traitTitle}）に逆らわず早めの損切りを徹底しましょう。` : `- 大きなマイナスを出さずに安定した手仕舞いができています。`,
+        ``,
+        `### 3. 次のゲームへの改善アクション`,
+        `1. 敵の性格（${instCur.traitTitle}）に合わせて保有時間を調整する。`,
+        `2. 平均損失（¥${Math.round(analytics.avgLoss).toLocaleString('ja-JP')}）を平均利益（¥${Math.round(analytics.avgProfit).toLocaleString('ja-JP')}）より小さく保つ（損小利大）。`,
+        `3. インパルス発動時は順張りで素早く乗り、減衰が始まったら即座に利確する。`
+      ].join('\n');
+
+      coachKarteBody.textContent = lastKarteMarkdown;
+    }
+
+    function finishSession() {
+      if (state.ended) return;
+      state.ended = true;
+      if (state.timerId) clearInterval(state.timerId);
+      if (state.position) closePosition();
+
+      const cleared = state.realizedPnl > 0;
+      if (cleared && !progress.clearedLevels.includes(state.level)) {
+        progress.clearedLevels.push(state.level);
+      }
+      progress.recentTurnovers.push(state.sessionTurnover);
+      if (progress.recentTurnovers.length > 30) {
+        progress.recentTurnovers = progress.recentTurnovers.slice(-30);
+      }
+      saveProgress();
+
+      guidePanel.classList.add('hidden');
+      gameView.classList.add('hidden');
+      headerControls.classList.add('hidden');
+      scoreView.classList.remove('hidden');
+      renderScoreDashboard(cleared);
+    }
+
+    function tick() {
+      if (state.paused || state.ended) return;
+      state.prevPrice = state.currentPrice;
+      state.t += 0.25;
+      state.tickCount += 1;
+      if (state.tickCount % 7 === 0 && state.timeLeft > 0) {
+        state.timeLeft -= 1;
+        if (state.timeLeft <= 0) {
+          finishSession();
+          return;
+        }
+      }
+      maybeTriggerImpulse();
+      state.currentPrice = computePrice(state.t);
+      state.prices.push(state.currentPrice);
+      if (state.prices.length > MAX_POINTS) state.prices.shift();
+
+      pushTape(state.currentPrice, state.currentPrice >= state.prevPrice);
+      renderOrderBook();
+      updateUI();
+      drawChart();
+    }
+
+    function startLoop() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = setInterval(tick, 140);
+    }
+
+    function resetGame() {
+      scoreView.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      headerControls.classList.remove('hidden');
+
+      resolveInstCurrency();
+
+      state.t = 0;
+      state.prices = [];
+      state.impulses = [];
+      state.tape = [];
+      for (let i = 0; i < 40; i++) {
+        state.t += 0.25;
+        state.prices.push(computePrice(state.t));
+      }
+      state.currentPrice = state.prices[state.prices.length - 1];
+      state.prevPrice = state.currentPrice;
+      state.balance = INITIAL_BALANCE;
+      state.instFund = INITIAL_INST_FUND;
+      state.realizedPnl = 0;
+      state.sessionTurnover = 0;
+      state.position = null;
+      state.roundTrips = [];
+      state.timeLeft = SESSION_SECONDS;
+      state.tickCount = 0;
+      state.paused = false;
+      state.ended = false;
+      pauseBtn.textContent = '⏸ 一時停止';
+      coachLiveMsg.textContent = '🦘 マスター・ルー: 敵の通貨の癖を見抜け！';
+      pushTape(state.currentPrice, true);
+      renderOrderBook();
+      updateUI();
+      resizeCanvas();
+      startLoop();
+    }
+
+    // --- イベント登録 ---
+    guideToggleBtn.addEventListener('click', () => {
+      guidePanel.classList.toggle('hidden');
+    });
+
+    buyBtn.addEventListener('click', () => openPosition('LONG'));
+    sellBtn.addEventListener('click', () => openPosition('SHORT'));
+    closeBtn.addEventListener('click', closePosition);
+    finishGameBtn.addEventListener('click', finishSession);
+    playAgainBtn.addEventListener('click', resetGame);
+
+    instCurrencySelect.addEventListener('change', (e) => {
+      state.instCurrencyMode = e.target.value;
+      resetGame();
+    });
+
+    copyReportBtn.addEventListener('click', () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lastKarteMarkdown);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = lastKarteMarkdown;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        copyToast.classList.remove('hidden');
+        setTimeout(() => copyToast.classList.add('hidden'), 2000);
+      } catch (e) {}
+    });
+
+    downloadReportBtn.addEventListener('click', () => {
+      try {
+        const blob = new Blob([lastKarteMarkdown], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `factor_x_report_${new Date().toISOString().slice(0, 10)}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {}
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (state.ended) return;
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? '▶ 再開' : '⏸ 一時停止';
+    });
+
+    resetBtn.addEventListener('click', resetGame);
+
+    soundToggleBtn.addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      soundToggleBtn.textContent = state.soundOn ? '🔊 音: ON' : '🔇 音: OFF';
+    });
+
+    document.querySelectorAll('.cur-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.position) return;
+        state.currencyKey = btn.dataset.currency;
+        document.querySelectorAll('.cur-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center gap-1.5 transition'
+            : 'cur-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 transition';
+        });
+        resetGame();
+      });
+    });
+
+    document.querySelectorAll('.lvl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.level = Number(btn.dataset.level);
+        document.querySelectorAll('.lvl-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 transition text-center'
+            : 'lvl-btn px-2 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition text-center';
+        });
+        resetGame();
+      });
+    });
+
+    document.querySelectorAll('.lev-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lev = Number(btn.dataset.lev);
+        if (!isLeverageUnlocked(lev)) return;
+        state.leverage = lev;
+        renderProgressControls();
+        updateUI();
+      });
+    });
+
+    document.querySelectorAll('.qty-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.orderQty = Number(btn.dataset.qty);
+        document.querySelectorAll('.qty-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold'
+            : 'qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700';
+        });
+      });
+    });
+
+    // キーボードショートカット (B: 買建, S: 売建, C: 決済)
+    window.addEventListener('keydown', (e) => {
+      if (state.ended || state.paused) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'b') openPosition('LONG');
+      else if (key === 's') openPosition('SHORT');
+      else if (key === 'c') closePosition();
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    const DISCLAIMER_KEY = 'factor_x_disclaimer_accepted_v1';
+
+    function openDisclaimerModal() {
+      state.paused = true;
+      pauseBtn.textContent = '▶ 再開';
+      disclaimerModal.classList.remove('hidden');
+    }
+
+    function closeDisclaimerModal() {
+      if (skipDisclaimerCheck.checked) {
+        try { localStorage.setItem(DISCLAIMER_KEY, '1'); } catch (e) {}
+      }
+      disclaimerModal.classList.add('hidden');
+      if (!state.ended) {
+        state.paused = false;
+        pauseBtn.textContent = '⏸ 一時停止';
+      }
+    }
+
+    disclaimerBtn.addEventListener('click', openDisclaimerModal);
+    acceptDisclaimerBtn.addEventListener('click', closeDisclaimerModal);
+
+    window.onload = () => {
+      resetGame();
+      resizeCanvas();
+      let accepted = false;
+      try { accepted = localStorage.getItem(DISCLAIMER_KEY) === '1'; } catch (e) {}
+      if (!accepted) {
+        openDisclaimerModal();
+      }
+    };
+  </script>
+</body>
+</html>
