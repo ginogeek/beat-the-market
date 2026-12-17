@@ -1,4 +1,1392 @@
-t profitFactor = grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? 99.9 : 0);
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>F(X): Beat the Market</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0A0A0B;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .inst-transition {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      transform-origin: center bottom;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col">
+  <!-- ヘッダー（スマホ極力コンパクト・PCフル表記） -->
+  <header class="shrink-0 z-20 bg-[#0A0A0B]/95 backdrop-blur border-b border-slate-800 px-2.5 sm:px-4 py-1.5 sm:py-2">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono-num font-bold text-xs sm:text-sm border border-emerald-500/30 shrink-0">
+          F(X)
+        </span>
+        <h1 class="text-xs sm:text-base font-bold tracking-tight text-white truncate">
+          <span class="sm:hidden">Beat the Market</span>
+          <span class="hidden sm:inline">F(X): Beat the Market</span>
+        </h1>
+      </div>
+
+      <div id="headerControls" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] sm:text-xs font-mono-num text-amber-300">
+          ⏱<span id="timerEl" class="font-bold ml-0.5">60</span>s
+        </div>
+        <button id="pauseBtn" type="button" class="px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition" title="一時停止・設定">
+          ⏸ <span class="hidden sm:inline">一時停止/設定</span><span class="sm:hidden">設定</span>
+        </button>
+        <button id="finishGameBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition" title="終了して分析">
+          📊<span class="hidden sm:inline ml-1">分析へ</span>
+        </button>
+        <button id="soundToggleBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="音量切替">
+          🔊
+        </button>
+        <button id="disclaimerBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 transition" title="注意事項">
+          ⚠️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ビュー1：メインゲーム画面（スマホは縦長1枚 h-full overflow-hidden に完全収納） -->
+  <main id="gameView" class="flex-1 min-h-0 max-w-6xl w-full mx-auto p-2 sm:p-3 flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden">
+    <!-- ステータスバー（スマホは3列1行・極簡表示） -->
+    <section class="shrink-0 grid grid-cols-3 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div id="priceLabelEl" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Tanuki-￥</div>
+        <div id="currentPriceEl" class="text-sm sm:text-xl font-bold font-mono-num text-white leading-tight">100.00</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">残高</div>
+        <div id="balanceEl" class="text-sm sm:text-xl font-bold font-mono-num text-white leading-tight">¥100,000</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">含み損益</div>
+        <div id="unrealizedPnlEl" class="text-sm sm:text-xl font-bold font-mono-num text-slate-400 leading-tight">±¥0</div>
+      </div>
+      <div class="hidden lg:block bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 truncate">今回売買代金 / 確定損益</div>
+        <div id="realizedStatsEl" class="text-base font-bold font-mono-num text-slate-300 leading-tight">¥0 / ¥0</div>
+      </div>
+    </section>
+
+    <!-- VSバー（スマホはキャラ説明を省き、アイコン＋HPゲージ＋伸縮SVGのみ） -->
+    <section class="shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2.5 sm:gap-4">
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="playerAvatarEl" class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-lg sm:text-2xl shrink-0">
+          🦝
+        </div>
+        <div class="hidden sm:block min-w-0">
+          <div id="playerTitleEl" class="text-xs font-bold text-emerald-400">Tanuki-￥</div>
+          <div class="text-[10px] text-slate-400">Lv.<span id="hudLevelEl">1</span> / <span id="hudLevEl">10</span>x</div>
+        </div>
+        <div class="sm:hidden text-[10px] font-mono-num text-emerald-300 leading-tight">
+          <div>Lv.<span id="hudLevelMob">1</span></div>
+          <div><span id="hudLevMob">10</span>x</div>
+        </div>
+      </div>
+
+      <div class="flex-1 min-w-0 flex flex-col gap-0.5 sm:gap-1">
+        <div class="flex justify-between items-center text-[10px] sm:text-[11px] font-mono-num gap-1">
+          <span id="instCurrencyBadge" class="text-rose-300 font-semibold truncate">🦅 Bald-Eagle-＄</span>
+          <span id="instFundText" class="text-rose-400 font-bold shrink-0">100%</span>
+        </div>
+        <div class="w-full h-2 sm:h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+          <div id="instFundBar" class="h-full bg-gradient-to-r from-rose-600 to-purple-600 transition-all duration-300" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center shrink-0">
+        <div class="relative w-12 h-9 sm:w-20 sm:h-12 flex items-end justify-center overflow-visible">
+          <svg id="instSvg" viewBox="0 0 100 90" class="w-11 h-9 sm:w-16 sm:h-12 inst-transition" style="transform: scaleX(1.15) scaleY(1.0);">
+            <ellipse id="instAura" cx="50" cy="52" rx="44" ry="34" fill="#18181B" opacity="0.7" />
+            <path d="M18 85 C18 46, 30 38, 50 38 C70 38, 82 46, 82 85 Z" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <polygon points="43,39 57,39 50,58" fill="#E2E8F0" />
+            <polygon points="48,42 52,42 53,62 50,66 47,62" fill="#18181B" />
+            <circle cx="50" cy="24" r="16" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <g id="instFaceStrong">
+              <polygon points="40,20 47,23 41,25" fill="#FFFFFF" />
+              <polygon points="60,20 53,23 59,25" fill="#FFFFFF" />
+              <path d="M41 29 L44 32 L47 29 L50 32 L53 29 L56 32 L59 29" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" />
+            </g>
+            <g id="instFaceSad" style="display: none;">
+              <path d="M39 24 Q43 21 47 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M53 24 Q57 21 61 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M43 32 Q50 27 57 32" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- メイン取引エリア：スマホは縦積み（チャート最大＋コンパクト板/歩み値＋ボタン）、PCは2カラム -->
+    <section class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-1.5 sm:gap-2.5 overflow-hidden">
+      <!-- 左（PC）／中下段（スマホ）：板 ＆ 歩み値 -->
+      <div class="order-2 lg:order-1 lg:col-span-4 shrink-0 lg:shrink grid grid-cols-2 lg:grid-cols-1 gap-1.5 sm:gap-2.5 lg:min-h-0 lg:overflow-hidden">
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-3 flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-[10px] sm:text-xs font-bold text-slate-300">板</h2>
+            <span class="hidden sm:inline text-[10px] text-slate-500 font-mono-num">気配 / 数量</span>
+          </div>
+          <div id="orderBookEl" class="flex flex-col gap-0.5 text-[10px] sm:text-[11px] font-mono-num overflow-hidden"></div>
+        </div>
+
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-3 flex flex-col min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-[10px] sm:text-xs font-bold text-slate-300">歩み値</h2>
+            <span class="hidden sm:inline text-[10px] text-slate-500 font-mono-num">時刻 / 価格</span>
+          </div>
+          <div id="tapeEl" class="flex flex-col gap-0.5 text-[10px] sm:text-[11px] font-mono-num overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- 右（PC）／上段（スマホ）：チャート -->
+      <div class="order-1 lg:order-2 lg:col-span-8 flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2.5">
+        <div class="flex-1 min-h-[150px] bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-2 sm:p-3 flex flex-col gap-1 overflow-hidden">
+          <div class="shrink-0 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-slate-400">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-semibold text-slate-200 truncate">📈 チャート</span>
+              <span id="impulseAlertBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold animate-pulse shrink-0">
+                ⚡ 急変！
+              </span>
+            </div>
+            <div id="positionBadge" class="font-mono-num text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 shrink-0">
+              待機中
+            </div>
+          </div>
+          <div id="chartContainer" class="relative flex-1 min-h-[110px] w-full rounded-lg overflow-hidden bg-[#0A0A0B] border border-slate-800/80">
+            <canvas id="priceCanvas" class="block w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- 発注パネル（PCではここ、スマホでは下部固定位置） -->
+        <div class="hidden lg:flex shrink-0 bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400">数量:</span>
+              <button type="button" data-qty="100" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">100</button>
+              <button type="button" data-qty="500" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">500</button>
+              <button type="button" data-qty="1000" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">1,000</button>
+            </div>
+            <div id="activeLevText" class="text-xs font-mono-num text-emerald-400 font-bold">10x</div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <button id="buyBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-base bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              買建 [B]
+            </button>
+            <button id="sellBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-base bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              売建 [S]
+            </button>
+            <button id="closeBtn" type="button" disabled class="py-3 px-4 rounded-xl font-bold text-base bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              決済 [C]
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- スマホ専用下部アクションバー -->
+      <div class="order-3 lg:hidden shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg p-2 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+          <div class="flex items-center gap-1">
+            <button type="button" data-qty="100" class="qty-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">100</button>
+            <button type="button" data-qty="500" class="qty-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">500</button>
+            <button type="button" data-qty="1000" class="qty-btn px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">1,000</button>
+          </div>
+          <span id="mobRealizedEl" class="text-slate-300">確定 ±¥0</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="buyBtnMob" type="button" class="py-3 rounded-xl font-bold text-sm bg-blue-600 active:bg-blue-500 disabled:opacity-40 text-white transition">
+            買建
+          </button>
+          <button id="sellBtnMob" type="button" class="py-3 rounded-xl font-bold text-sm bg-rose-600 active:bg-rose-500 disabled:opacity-40 text-white transition">
+            売建
+          </button>
+          <button id="closeBtnMob" type="button" disabled class="py-3 rounded-xl font-bold text-sm bg-emerald-600 active:bg-emerald-500 disabled:opacity-40 text-white transition">
+            決済
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ビュー2：スコア分析画面（スクロール可能） -->
+  <section id="scoreView" class="hidden flex-1 min-h-0 overflow-y-auto max-w-6xl w-full mx-auto p-3 sm:p-4 flex flex-col gap-4">
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <span class="text-xl">📊</span>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-lg font-bold text-white">スコア分析</h2>
+            <span id="scoreClearBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300">CLEAR!</span>
+          </div>
+          <p id="scoreSubtitle" class="text-[11px] text-slate-400">累計売買代金: ¥0</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="copyReportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          📋 コピー
+        </button>
+        <button id="downloadReportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          💾 .md
+        </button>
+        <button id="playAgainBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+          ▶ 次のゲーム
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] text-slate-400">実現損益</span>
+          <span id="kpiPnlBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">PROFIT</span>
+        </div>
+        <div id="kpiNetProfit" class="text-lg sm:text-2xl font-bold font-mono-num text-emerald-400">+¥0</div>
+        <div class="text-[10px] font-mono-num text-slate-400 mt-1">
+          W:<span id="kpiGrossWin" class="text-emerald-400">¥0</span> / L:<span id="kpiGrossLoss" class="text-rose-400">¥0</span>
+        </div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-1">勝率</div>
+        <div id="kpiWinRate" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.0%</div>
+        <div id="kpiWinLossCount" class="text-[10px] font-mono-num text-slate-400 mt-1">0回 (0W/0L)</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] text-slate-400">PF</span>
+          <span id="kpiPfBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">-</span>
+        </div>
+        <div id="kpiPfValue" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.00</div>
+        <div class="text-[10px] text-slate-400 mt-1">総利益÷総損失</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-1">平均保有</div>
+        <div id="kpiAvgHold" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.0s</div>
+        <div class="text-[10px] font-mono-num text-slate-400 mt-1">
+          W:<span id="kpiAvgWin" class="text-emerald-400">¥0</span> / L:<span id="kpiAvgLoss" class="text-rose-400">¥0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <h3 class="text-xs font-bold text-slate-200 mb-2">累積損益曲線</h3>
+        <div class="relative h-52"><canvas id="cumPnlChart"></canvas></div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <h3 class="text-xs font-bold text-slate-200 mb-2">保有時間別</h3>
+        <div class="relative h-52"><canvas id="holdingChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+      <h3 class="text-xs font-bold text-slate-200 mb-2">往復別明細</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono-num whitespace-nowrap">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-1.5 pr-2">#</th>
+              <th class="py-1.5 pr-2">通貨</th>
+              <th class="py-1.5 pr-2">売買</th>
+              <th class="py-1.5 pr-2 text-right">保有</th>
+              <th class="py-1.5 pr-2 text-right">建値</th>
+              <th class="py-1.5 pr-2 text-right">決済</th>
+              <th class="py-1.5 pr-2 text-right">値幅</th>
+              <th class="py-1.5 text-right">損益</th>
+            </tr>
+          </thead>
+          <tbody id="roundTripBody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold text-emerald-400">数理サマリー</h3>
+        <span id="copyToast" class="hidden text-[11px] text-emerald-300">コピーしました！</span>
+      </div>
+      <div id="katexFormulaBox" class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 text-xs overflow-x-auto"></div>
+      <div id="coachKarteBody" class="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap bg-[#0A0A0B] border border-slate-800/80 rounded-lg p-3"></div>
+    </div>
+  </section>
+
+  <!-- 一時停止 ＆ 設定モーダル（初期起動・プレイ中の共通入口） -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0F0F11] border border-slate-700 rounded-2xl max-w-md w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <h2 class="text-sm font-bold text-white" id="settingsModalTitle">⚙️ ゲーム設定（一時停止中）</h2>
+        <span id="turnoverProgressText" class="text-[10px] font-mono-num text-amber-300">30回累計 ¥0</span>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
+        <!-- ① 自分の通貨 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">① 自分の通貨</div>
+          <div id="currencyBtns" class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-currency="tanuki" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center justify-center gap-1.5">
+              <span>🦝</span><span>Tanuki-￥</span>
+            </button>
+            <button type="button" data-currency="eagle" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🦅</span><span>Bald-Eagle-＄</span>
+            </button>
+            <button type="button" data-currency="koala" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🐨</span><span>Koala-＄</span>
+            </button>
+            <button type="button" data-currency="panda" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🐼</span><span>Panda-元</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ② 敵（機関投資家）の通貨 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">② 敵の通貨</div>
+          <select id="instCurrencySelect" class="w-full px-3 py-2 rounded-lg font-semibold bg-slate-900 text-rose-300 border border-slate-700 focus:outline-none">
+            <option value="random">🎲 おまかせ（ランダム）</option>
+            <option value="tanuki">🦝 Tanuki-￥</option>
+            <option value="eagle">🦅 Bald-Eagle-＄</option>
+            <option value="koala">🐨 Koala-＄</option>
+            <option value="panda">🐼 Panda-元</option>
+          </select>
+        </div>
+
+        <!-- ③ 難易度 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">③ 難易度</div>
+          <div id="levelBtns" class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-level="1" class="lvl-btn py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-center">Lv.1</button>
+            <button type="button" data-level="2" class="lvl-btn py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 text-center">Lv.2</button>
+            <button type="button" data-level="3" class="lvl-btn py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 text-center">Lv.3</button>
+          </div>
+        </div>
+
+        <!-- ④ 信用倍率 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-slate-400 font-semibold">
+            <span>④ 信用倍率</span>
+            <span id="unlockHintText" class="text-[10px] font-normal text-slate-500"></span>
+          </div>
+          <div id="leverageBtns" class="grid grid-cols-5 gap-1">
+            <button type="button" data-lev="1" class="lev-btn py-1.5 rounded font-mono-num bg-slate-900 text-slate-300 border border-slate-800">1x</button>
+            <button type="button" data-lev="10" class="lev-btn py-1.5 rounded font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">10x</button>
+            <button type="button" data-lev="25" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒25</button>
+            <button type="button" data-lev="50" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒50</button>
+            <button type="button" data-lev="100" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒100</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-800 bg-slate-900/40 flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="randomStartBtn" type="button" class="py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition">
+            🎲 おまかせ
+          </button>
+          <button id="resetBtn" type="button" class="py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            ↺ リセット
+          </button>
+        </div>
+        <button id="startResumeBtn" type="button" class="w-full py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-lg shadow-emerald-950/50">
+          ▶ ゲーム開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 初回起動時 注意事項・免責事項モーダル -->
+  <div id="disclaimerModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0F0F11] border border-amber-500/40 rounded-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <div class="flex items-center gap-2">
+          <span class="text-base">⚠️</span>
+          <h2 class="text-sm font-bold text-white">注意事項・免責事項</h2>
+        </div>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">リズムゲーム</span>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex flex-col gap-3 text-xs text-slate-200 leading-relaxed">
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-100 font-medium space-y-1">
+          <p>このゲームは架空の動物コインを題材にしたリズムゲームです。</p>
+          <p>ゲーム内の価格や取引は演出であり、実際の金融商品とは関係ありません。</p>
+          <p>実際の投資・FX・暗号資産取引を行う場合は、必ずご自身の判断と責任において行ってください。</p>
+          <p>本ゲームは投資助言を目的とするものではありません。</p>
+        </div>
+
+        <div class="space-y-3 text-[11px] text-slate-300 bg-[#0A0A0B] border border-slate-800 rounded-xl p-3">
+          <div>
+            <h3 class="font-bold text-white mb-1">本ゲームについて</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>本アプリは、架空の「動物コイン」をテーマにしたリズムゲームです。</li>
+              <li>ゲーム内で表示される価格チャート、売買演出、損益表示などはすべてゲーム上の演出であり、実際のFX、株式、暗号資産等の金融取引とは関係ありません。</li>
+              <li>本ゲームは娯楽を目的として提供されるものであり、投資助言や金融商品の勧誘を目的とするものではありません。</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-white mb-1">実際の投資について</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>実際の投資、FX、株式、暗号資産等の取引を行う際は、ご自身の判断と責任において行ってください。</li>
+              <li>投資には元本割れや損失のリスクが伴います。本ゲームで得た知識や経験が、実際の投資成果につながることを保証するものではありません。</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-white mb-1">免責事項</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>本ゲームは教育・娯楽目的のリズムゲームです。</li>
+              <li>ゲーム内の価格変動、チャート、ランキング、取引演出などは架空のものであり、実際の金融市場の値動きや将来の投資成果を示唆するものではありません。</li>
+              <li>開発者および運営者は、本ゲームの利用または本ゲーム内の情報を参考として行われた実際の投資、FX、株式、暗号資産その他の金融取引により生じた損失について、一切の責任を負いません。</li>
+              <li>実際の投資判断は利用者ご自身の責任において行ってください。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-900/40 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input id="skipDisclaimerCheck" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-emerald-500" />
+          <span>次回から省略する</span>
+        </label>
+        <button id="acceptDisclaimerBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          理解して設定へ進む
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /**
+   * SoundEngine: DMG-01 (Game Boy) style 4-channel Web Audio API synthesizer
+   * CH1: Pulse 1 (Melody, selectable duty 0.125 / 0.25 / 0.50)
+   * CH2: Pulse 2 (Harmony / Arpeggio, selectable duty)
+   * CH3: Wave (32-step rounded crunchy bass via PeriodicWave)
+   * CH4: Noise / Drums (Kick triangle sweep + LFSR-style noise snare / hi-hat)
+   */
+  const SoundEngine = (() => {
+    const MUTE_STORAGE_KEY = 'factor_x_sound_muted_v1';
+    const NOTE_INDEX = {
+      C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4,
+      F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9,
+      'A#': 10, Bb: 10, B: 11
+    };
+
+    function parseSeq(str) {
+      return str.replace(/\//g, ' ').trim().split(/\s+/).filter(Boolean);
+    }
+
+    function noteToFreq(note) {
+      if (!note || note === '.') return 0;
+      const m = note.match(/^([A-G][#b]?)(-?\d)$/);
+      if (!m) return 0;
+      const semitone = NOTE_INDEX[m[1]];
+      if (semitone === undefined) return 0;
+      const midi = (Number(m[2]) + 1) * 12 + semitone;
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    const TRACKS = {
+      easy: {
+        name: 'EASY',
+        bpm: 118,
+        leadDuty: 0.50,
+        harmDuty: 0.25,
+        ch1: parseSeq('C5 . . . D5 . F5 . A5 . . . G5 . F5 . / D5 . . . F5 . A5 . G5 . . . F5 . D5 . / Bb4 . . . D5 . G5 . F5 . . . D5 . Bb4 . / C5 . E5 . G5 . . . E5 . D5 . C5 . . .'),
+        ch2: parseSeq('A4 . . . F4 . . . C5 . . . A4 . . . / F4 . . . D4 . . . A4 . . . F4 . . . / D4 . . . G4 . . . Bb4 . . . G4 . . . / E4 . . . G4 . . . Bb4 . . . G4 . E4 .'),
+        ch3: parseSeq('F3 . . . C3 . . . F3 . A3 . G3 . . . / D3 . . . A2 . . . D3 . F3 . E3 . . . / G2 . . . D3 . . . G2 . Bb2 . D3 . . . / C3 . . . G2 . . . C3 . E3 . G3 . . .'),
+        ch4: parseSeq('K . H . . . H . S . H . . . H . / K . H . . . H . S . H . . . H . / K . H . . . H . S . H . . . H . / K . H . . . H . S . H . S . H .')
+      },
+      normal: {
+        name: 'NORMAL',
+        bpm: 138,
+        leadDuty: 0.25,
+        harmDuty: 0.50,
+        ch1: parseSeq('D5 . F5 . A5 . G5 . F5 . E5 . D5 . A4 . / Bb4 . D5 . F5 . G5 . A5 . F5 . D5 . Bb4 . / C5 . E5 . G5 . F5 . E5 . D5 . C5 . G4 . / A4 . C#5 . E5 . A5 . G5 . E5 . C#5 . E5 .'),
+        ch2: parseSeq('A4 . D5 . F4 . D5 . A4 . D5 . F4 . D5 . / F4 . Bb4 . D4 . Bb4 . F4 . Bb4 . D4 . Bb4 . / G4 . C5 . E4 . C5 . G4 . C5 . E4 . C5 . / E4 . A4 . C#4 . A4 . E4 . A4 . G4 . E4 .'),
+        ch3: parseSeq('D3 . D2 . D3 . D2 . D3 . D2 . F3 . E3 . / Bb2 . Bb1 . Bb2 . Bb1 . Bb2 . Bb1 . D3 . C3 . / C3 . C2 . C3 . C2 . C3 . C2 . E3 . D3 . / A2 . A1 . A2 . A1 . C#3 . E3 . G3 . E3 .'),
+        ch4: parseSeq('K . H . S . H . K . H . S . H . / K . H . S . H . K . K . S . H . / K . H . S . H . K . H . S . H . / K . H . S . H . K . S . S . O .')
+      },
+      hard: {
+        name: 'HARD',
+        bpm: 160,
+        leadDuty: 0.125,
+        harmDuty: 0.25,
+        ch1: parseSeq('E5 . G5 B5 . B5 A5 G5 F#5 . G5 E5 . B4 E5 . / G5 . C6 B5 . A5 G5 E5 G5 . E5 C5 . E5 G5 . / F#5 . A5 D6 . C6 B5 A5 G5 . F#5 D5 . F#5 A5 . / B5 . D#6 F#6 . E6 D#6 B5 A5 . F#5 D#5 B4 . F#5 .'),
+        ch2: parseSeq('E4 G4 B4 E5 E4 G4 B4 E5 E4 G4 B4 E5 E4 G4 B4 E5 / C4 E4 G4 C5 C4 E4 G4 C5 C4 E4 G4 C5 C4 E4 G4 C5 / D4 F#4 A4 D5 D4 F#4 A4 D5 D4 F#4 A4 D5 D4 F#4 A4 D5 / B3 D#4 F#4 B4 B3 D#4 F#4 B4 B3 D#4 F#4 A4 B3 D#4 F#4 B4'),
+        ch3: parseSeq('E3 E2 E3 E2 E3 E2 G3 F#3 E3 E2 E3 E2 B2 D3 E3 G3 / C3 C2 C3 C2 C3 C2 E3 D3 C3 C2 C3 C2 G2 B2 C3 E3 / D3 D2 D3 D2 D3 D2 F#3 E3 D3 D2 D3 D2 A2 C3 D3 F#3 / B2 B1 B2 B1 B2 B1 D#3 F#3 B2 B1 D#3 F#3 A3 F#3 D#3 B2'),
+        ch4: parseSeq('K H H H S H K H K H H H S H O H / K H K H S H H H K H H H S H O H / K H H H S H K H K H K H S H H H / K H K H S H S H K S S H S S O O')
+      },
+      extreme: {
+        name: 'EXTREME',
+        bpm: 184,
+        leadDuty: 0.125,
+        harmDuty: 0.125,
+        ch1: parseSeq('C#6 . G#5 E5 C#5 . G#5 C#6 B5 . G#5 E5 C#5 E5 G#5 . / D6 . A5 F#5 D5 . A5 D6 C#6 . A5 F#5 D5 F#5 A5 . / E6 . C#6 A5 E5 . A5 C#6 B5 . A5 E5 C#5 E5 A5 . / G#5 C6 D#6 G#6 . F#6 D#6 C6 G#5 . C6 D#6 F#6 D#6 C6 G#5'),
+        ch2: parseSeq('C#4 E4 G#4 C#5 C#4 E4 G#4 C#5 C#4 E4 G#4 C#5 C#4 E4 G#4 C#5 / D4 F#4 A4 D5 D4 F#4 A4 D5 D4 F#4 A4 D5 D4 F#4 A4 D5 / A3 C#4 E4 A4 A3 C#4 E4 A4 A3 C#4 E4 A4 A3 C#4 E4 A4 / G#3 C4 D#4 F#4 G#3 C4 D#4 F#4 G#4 F#4 D#4 C4 G#3 C4 D#4 F#4'),
+        ch3: parseSeq('C#3 C#2 C#3 C#2 C#3 C#2 G#2 B2 C#3 C#2 E3 C#3 G#2 B2 C#3 E3 / D3 D2 D3 D2 D3 D2 A2 C3 D3 D2 F#3 D3 A2 C3 D3 F#3 / A2 A1 A2 A1 A2 A1 E2 G#2 A2 A1 C#3 A2 E2 G#2 A2 C#3 / G#2 G#1 G#2 G#1 G#2 C3 D#3 F#3 G#2 C3 D#3 F#3 G#3 F#3 D#3 C3'),
+        ch4: parseSeq('K H K H S H K H K K H H S H O H / K H K H S H K H K H K H S H S H / K K H H S H K H K H K H S H O H / K S K H S S K H K S S S S S O O')
+      }
+    };
+
+    let ctx = null;
+    let masterGain = null;
+    let pulseWaves = {};
+    let waveBass = null;
+    let noiseBuffer = null;
+
+    let muted = false;
+    try {
+      muted = localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    } catch (e) {}
+
+    let isPlaying = false;
+    let currentTrackKey = 'easy';
+    let currentStep = 0;
+    let nextNoteTime = 0;
+    let schedulerTimer = null;
+    let resumeOnVisible = false;
+
+    const LOOKAHEAD = 0.12;      // seconds
+    const SCHEDULE_INTERVAL = 25; // ms
+
+    function buildPulseWave(context, duty) {
+      const harmonics = 32;
+      const real = new Float32Array(harmonics + 1);
+      const imag = new Float32Array(harmonics + 1);
+      for (let n = 1; n <= harmonics; n++) {
+        real[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+      }
+      return context.createPeriodicWave(real, imag, { disableNormalization: false });
+    }
+
+    function buildWaveBass(context) {
+      // 32-step rounded crunchy DMG-01 CH3 waveform (quantized 4-bit feel)
+      const N = 32;
+      const samples = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const phase = (i / N) * Math.PI * 2;
+        const raw = 0.72 * Math.sin(phase) + 0.34 * Math.sin(phase * 2) + 0.16 * Math.sin(phase * 3);
+        const clamped = Math.max(-1, Math.min(1, raw));
+        // 4-bit (16-level) quantization
+        samples[i] = Math.round(((clamped + 1) * 0.5) * 15) / 7.5 - 1;
+      }
+      const H = 16;
+      const real = new Float32Array(H + 1);
+      const imag = new Float32Array(H + 1);
+      for (let k = 1; k <= H; k++) {
+        let re = 0;
+        let im = 0;
+        for (let n = 0; n < N; n++) {
+          const angle = (2 * Math.PI * k * n) / N;
+          re += samples[n] * Math.cos(angle);
+          im -= samples[n] * Math.sin(angle);
+        }
+        real[k] = (2 * re) / N;
+        imag[k] = (2 * im) / N;
+      }
+      return context.createPeriodicWave(real, imag, { disableNormalization: false });
+    }
+
+    function buildLfsrNoiseBuffer(context) {
+      const length = context.sampleRate * 1.0;
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      // 15-bit LFSR mimicking DMG-01 CH4
+      let lfsr = 0x7fff;
+      const stepSamples = 2; // slight crunch
+      let val = 1;
+      for (let i = 0; i < length; i++) {
+        if (i % stepSamples === 0) {
+          const bit = ((lfsr >> 0) ^ (lfsr >> 1)) & 1;
+          lfsr = (lfsr >> 1) | (bit << 14);
+          val = (lfsr & 1) ? 1.0 : -1.0;
+        }
+        data[i] = val * 0.5;
+      }
+      return buffer;
+    }
+
+    function ensureContext() {
+      try {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = muted ? 0 : 0.45;
+          masterGain.connect(ctx.destination);
+
+          pulseWaves[0.125] = buildPulseWave(ctx, 0.125);
+          pulseWaves[0.25] = buildPulseWave(ctx, 0.25);
+          pulseWaves[0.50] = buildPulseWave(ctx, 0.50);
+          waveBass = buildWaveBass(ctx);
+          noiseBuffer = buildLfsrNoiseBuffer(ctx);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playPulseNote(freq, duty, time, duration, volume) {
+      if (!ctx || freq <= 0) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.setPeriodicWave(pulseWaves[duty] || pulseWaves[0.25]);
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(volume, time + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.01);
+    }
+
+    function playWaveBassNote(freq, time, duration, volume) {
+      if (!ctx || freq <= 0 || !waveBass) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.setPeriodicWave(waveBass);
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(volume, time + 0.008);
+      gain.gain.setValueAtTime(volume * 0.85, time + duration * 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(time);
+      osc.stop(time + duration + 0.01);
+    }
+
+    function playKick(time) {
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.09);
+      gain.gain.setValueAtTime(0.32, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(time);
+      osc.stop(time + 0.12);
+    }
+
+    function playNoiseHit(time, duration, filterFreq, q, volume, filterType = 'highpass') {
+      if (!ctx || !noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(filterFreq, time);
+      filter.Q.setValueAtTime(q, time);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      src.start(time);
+      src.stop(time + duration + 0.01);
+    }
+
+    function scheduleStep(stepIndex, time) {
+      const track = TRACKS[currentTrackKey] || TRACKS.easy;
+      const stepSec = 60 / track.bpm / 4; // 16th note
+
+      const n1 = track.ch1[stepIndex];
+      if (n1 && n1 !== '.') playPulseNote(noteToFreq(n1), track.leadDuty, time, stepSec * 1.4, 0.12);
+
+      const n2 = track.ch2[stepIndex];
+      if (n2 && n2 !== '.') playPulseNote(noteToFreq(n2), track.harmDuty, time, stepSec * 1.2, 0.075);
+
+      const n3 = track.ch3[stepIndex];
+      if (n3 && n3 !== '.') playWaveBassNote(noteToFreq(n3), time, stepSec * 1.45, 0.16);
+
+      const d4 = track.ch4[stepIndex];
+      if (d4 === 'K') playKick(time);
+      else if (d4 === 'S') playNoiseHit(time, 0.11, 1400, 1.2, 0.18, 'bandpass');
+      else if (d4 === 'H') playNoiseHit(time, 0.035, 6500, 0.7, 0.08, 'highpass');
+      else if (d4 === 'O') playNoiseHit(time, 0.13, 5200, 0.6, 0.09, 'highpass');
+    }
+
+    function scheduler() {
+      if (!isPlaying || !ctx) return;
+      const track = TRACKS[currentTrackKey] || TRACKS.easy;
+      const stepSec = 60 / track.bpm / 4;
+      while (nextNoteTime < ctx.currentTime + LOOKAHEAD) {
+        scheduleStep(currentStep, nextNoteTime);
+        nextNoteTime += stepSec;
+        currentStep = (currentStep + 1) % 64;
+      }
+    }
+
+    function start(trackKey, fromStart = false) {
+      const context = ensureContext();
+      if (trackKey && TRACKS[trackKey]) currentTrackKey = trackKey;
+      if (fromStart) currentStep = 0;
+      if (!context) return;
+      if (masterGain) masterGain.gain.setValueAtTime(muted ? 0 : 0.45, context.currentTime);
+      if (!isPlaying) {
+        isPlaying = true;
+        nextNoteTime = context.currentTime + 0.03;
+        if (schedulerTimer) clearInterval(schedulerTimer);
+        schedulerTimer = setInterval(scheduler, SCHEDULE_INTERVAL);
+      }
+    }
+
+    function pause() {
+      isPlaying = false;
+      if (schedulerTimer) {
+        clearInterval(schedulerTimer);
+        schedulerTimer = null;
+      }
+    }
+
+    function stop() {
+      pause();
+      currentStep = 0;
+    }
+
+    function setTrack(trackKey) {
+      if (!TRACKS[trackKey] || trackKey === currentTrackKey) return;
+      currentTrackKey = trackKey;
+    }
+
+    function setMuted(nextMuted) {
+      muted = Boolean(nextMuted);
+      try { localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0'); } catch (e) {}
+      if (ctx && masterGain) {
+        masterGain.gain.setValueAtTime(muted ? 0 : 0.45, ctx.currentTime);
+      }
+      return muted;
+    }
+
+    function toggleMute() {
+      ensureContext();
+      return setMuted(!muted);
+    }
+
+    function isMuted() {
+      return muted;
+    }
+
+    // SFX
+    function playSfx(type) {
+      if (muted) return;
+      const context = ensureContext();
+      if (!context) return;
+      const now = context.currentTime;
+
+      if (type === 'buy') {
+        playPulseNote(noteToFreq('C5'), 0.25, now, 0.06, 0.16);
+        playPulseNote(noteToFreq('G5'), 0.25, now + 0.055, 0.09, 0.16);
+      } else if (type === 'sell') {
+        playPulseNote(noteToFreq('G5'), 0.25, now, 0.06, 0.16);
+        playPulseNote(noteToFreq('D5'), 0.25, now + 0.055, 0.09, 0.16);
+      } else if (type === 'profit') {
+        ['C5', 'E5', 'G5', 'C6'].forEach((n, idx) => {
+          playPulseNote(noteToFreq(n), 0.25, now + idx * 0.055, 0.11, 0.15);
+        });
+      } else if (type === 'crash') {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.setPeriodicWave(pulseWaves[0.125]);
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.31);
+        playNoiseHit(now, 0.22, 1100, 0.9, 0.22, 'bandpass');
+      }
+    }
+
+    // Unlock AudioContext on first user gesture
+    function unlockOnGesture() {
+      ensureContext();
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    }
+    window.addEventListener('pointerdown', unlockOnGesture, { passive: true });
+    window.addEventListener('keydown', unlockOnGesture, { passive: true });
+
+    // Pause BGM when tab is hidden, resume when visible
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (isPlaying) {
+          resumeOnVisible = true;
+          pause();
+        }
+      } else if (resumeOnVisible) {
+        resumeOnVisible = false;
+        if (!muted) start(currentTrackKey, false);
+      }
+    });
+
+    return {
+      TRACKS,
+      ensureContext,
+      start,
+      pause,
+      stop,
+      setTrack,
+      setMuted,
+      toggleMute,
+      isMuted,
+      playSfx
+    };
+  })();
+  </script>
+
+  <script>
+    const INITIAL_BALANCE = 100000;
+    const INITIAL_INST_FUND = 100000;
+    const SESSION_SECONDS = 60;
+    const MAX_POINTS = 140;
+    const STORAGE_KEY = 'factor_x_progress_v1';
+    const DISCLAIMER_KEY = 'factor_x_disclaimer_accepted_v1';
+
+    const CURRENCIES = {
+      tanuki: { name: 'Tanuki-￥', icon: '🦝', base: 100.0, step: 0.05, freqMult: 1.0, magMult: 0.9, tau: 1.2, doubleChance: 0.1 },
+      eagle:  { name: 'Bald-Eagle-＄', icon: '🦅', base: 150.0, step: 0.05, freqMult: 0.75, magMult: 1.6, tau: 2.8, doubleChance: 0.05 },
+      koala:  { name: 'Koala-＄', icon: '🐨', base: 95.0, step: 0.05, freqMult: 0.85, magMult: 0.85, tau: 4.6, doubleChance: 0.0 },
+      panda:  { name: 'Panda-元', icon: '🐼', base: 20.0, step: 0.02, freqMult: 1.65, magMult: 1.1, tau: 1.9, doubleChance: 0.45 }
+    };
+    const CURRENCY_KEYS = Object.keys(CURRENCIES);
+
+    const UNLOCK_RULES = [
+      { lev: 1, reqLevel: 0, reqTurnover: 0 },
+      { lev: 10, reqLevel: 0, reqTurnover: 0 },
+      { lev: 25, reqLevel: 1, reqTurnover: 300000 },
+      { lev: 50, reqLevel: 2, reqTurnover: 1500000 },
+      { lev: 100, reqLevel: 3, reqTurnover: 5000000 }
+    ];
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            recentTurnovers: Array.isArray(parsed.recentTurnovers) ? parsed.recentTurnovers.slice(-30) : [],
+            clearedLevels: Array.isArray(parsed.clearedLevels) ? parsed.clearedLevels : []
+          };
+        }
+      } catch (e) {}
+      return { recentTurnovers: [], clearedLevels: [] };
+    }
+    function saveProgress() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+    }
+
+    let progress = loadProgress();
+    let cumChartInstance = null;
+    let holdChartInstance = null;
+    let lastKarteMarkdown = '';
+
+    let state = {
+      currencyKey: 'tanuki',
+      instCurrencyMode: 'random',
+      activeInstCurrencyKey: 'eagle',
+      level: 1,
+      leverage: 10,
+      t: 0,
+      prices: [],
+      impulses: [],
+      currentPrice: 100.0,
+      prevPrice: 100.0,
+      balance: INITIAL_BALANCE,
+      instFund: INITIAL_INST_FUND,
+      realizedPnl: 0,
+      sessionTurnover: 0,
+      orderQty: 1000,
+      position: null,
+      roundTrips: [],
+      tape: [],
+      timeLeft: SESSION_SECONDS,
+      tickCount: 0,
+      started: false,
+      paused: true,
+      ended: false,
+      soundOn: !SoundEngine.isMuted(),
+      timerId: null
+    };
+
+    const gameView = document.getElementById('gameView');
+    const scoreView = document.getElementById('scoreView');
+    const headerControls = document.getElementById('headerControls');
+    const canvas = document.getElementById('priceCanvas');
+    const ctx = canvas.getContext('2d');
+    const chartContainer = document.getElementById('chartContainer');
+    const timerEl = document.getElementById('timerEl');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const finishGameBtn = document.getElementById('finishGameBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const disclaimerBtn = document.getElementById('disclaimerBtn');
+    const priceLabelEl = document.getElementById('priceLabelEl');
+    const currentPriceEl = document.getElementById('currentPriceEl');
+    const balanceEl = document.getElementById('balanceEl');
+    const unrealizedPnlEl = document.getElementById('unrealizedPnlEl');
+    const realizedStatsEl = document.getElementById('realizedStatsEl');
+    const mobRealizedEl = document.getElementById('mobRealizedEl');
+    const playerAvatarEl = document.getElementById('playerAvatarEl');
+    const playerTitleEl = document.getElementById('playerTitleEl');
+    const hudLevelEl = document.getElementById('hudLevelEl');
+    const hudLevEl = document.getElementById('hudLevEl');
+    const hudLevelMob = document.getElementById('hudLevelMob');
+    const hudLevMob = document.getElementById('hudLevMob');
+    const instCurrencyBadge = document.getElementById('instCurrencyBadge');
+    const instFundText = document.getElementById('instFundText');
+    const instFundBar = document.getElementById('instFundBar');
+    const instSvg = document.getElementById('instSvg');
+    const instAura = document.getElementById('instAura');
+    const instFaceStrong = document.getElementById('instFaceStrong');
+    const instFaceSad = document.getElementById('instFaceSad');
+    const impulseAlertBadge = document.getElementById('impulseAlertBadge');
+    const positionBadge = document.getElementById('positionBadge');
+    const activeLevText = document.getElementById('activeLevText');
+    const orderBookEl = document.getElementById('orderBookEl');
+    const tapeEl = document.getElementById('tapeEl');
+
+    const buyBtn = document.getElementById('buyBtn');
+    const sellBtn = document.getElementById('sellBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const buyBtnMob = document.getElementById('buyBtnMob');
+    const sellBtnMob = document.getElementById('sellBtnMob');
+    const closeBtnMob = document.getElementById('closeBtnMob');
+
+    // モーダルDOM
+    const settingsModal = document.getElementById('settingsModal');
+    const settingsModalTitle = document.getElementById('settingsModalTitle');
+    const instCurrencySelect = document.getElementById('instCurrencySelect');
+    const turnoverProgressText = document.getElementById('turnoverProgressText');
+    const unlockHintText = document.getElementById('unlockHintText');
+    const randomStartBtn = document.getElementById('randomStartBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const startResumeBtn = document.getElementById('startResumeBtn');
+    const disclaimerModal = document.getElementById('disclaimerModal');
+    const acceptDisclaimerBtn = document.getElementById('acceptDisclaimerBtn');
+    const skipDisclaimerCheck = document.getElementById('skipDisclaimerCheck');
+
+    // スコアDOM
+    const scoreClearBadge = document.getElementById('scoreClearBadge');
+    const scoreSubtitle = document.getElementById('scoreSubtitle');
+    const kpiPnlBadge = document.getElementById('kpiPnlBadge');
+    const kpiNetProfit = document.getElementById('kpiNetProfit');
+    const kpiGrossWin = document.getElementById('kpiGrossWin');
+    const kpiGrossLoss = document.getElementById('kpiGrossLoss');
+    const kpiWinRate = document.getElementById('kpiWinRate');
+    const kpiWinLossCount = document.getElementById('kpiWinLossCount');
+    const kpiPfBadge = document.getElementById('kpiPfBadge');
+    const kpiPfValue = document.getElementById('kpiPfValue');
+    const kpiAvgHold = document.getElementById('kpiAvgHold');
+    const kpiAvgWin = document.getElementById('kpiAvgWin');
+    const kpiAvgLoss = document.getElementById('kpiAvgLoss');
+    const roundTripBody = document.getElementById('roundTripBody');
+    const katexFormulaBox = document.getElementById('katexFormulaBox');
+    const coachKarteBody = document.getElementById('coachKarteBody');
+    const copyReportBtn = document.getElementById('copyReportBtn');
+    const downloadReportBtn = document.getElementById('downloadReportBtn');
+    const copyToast = document.getElementById('copyToast');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    function getTargetTrackKey() {
+      if (state.timeLeft <= 15 && state.started && !state.ended) return 'extreme';
+      if (state.level === 1) return 'easy';
+      if (state.level === 2) return 'normal';
+      return 'hard';
+    }
+
+    function syncSoundIcon() {
+      soundToggleBtn.textContent = SoundEngine.isMuted() ? '🔇' : '🔊';
+    }
+
+    function isMobile() {
+      return window.innerWidth < 1024;
+    }
+
+    function resolveInstCurrency() {
+      if (state.instCurrencyMode === 'random') {
+        state.activeInstCurrencyKey = CURRENCY_KEYS[Math.floor(Math.random() * CURRENCY_KEYS.length)];
+      } else {
+        state.activeInstCurrencyKey = state.instCurrencyMode;
+      }
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+      instCurrencyBadge.textContent = `${instCur.icon} ${instCur.name}`;
+    }
+
+    function computePrice(t) {
+      const cur = CURRENCIES[state.currencyKey];
+      let val = cur.base;
+      if (state.level === 1) {
+        val += 2.2 * Math.sin(t * 0.22);
+      } else if (state.level === 2) {
+        val += 2.4 * Math.sin(t * 0.24) + 0.9 * Math.sin(t * 0.62 + 1.0) + (Math.random() - 0.5) * 0.16;
+      } else {
+        val += 2.6 * Math.sin(t * 0.28) + 1.2 * Math.sin(t * 0.75 + 0.4) + 0.6 * Math.cos(t * 1.15) + (Math.random() - 0.5) * 0.32;
+      }
+
+      let activeImpulse = false;
+      state.impulses.forEach((imp) => {
+        const dt = t - imp.startT;
+        if (dt >= 0 && dt < 16) {
+          val += imp.magnitude * Math.exp(-dt / imp.tau);
+          if (dt < 2.2) activeImpulse = true;
+        }
+      });
+
+      if (activeImpulse) impulseAlertBadge.classList.remove('hidden');
+      else impulseAlertBadge.classList.add('hidden');
+      return Number(Math.max(1.0, val).toFixed(2));
+    }
+
+    function maybeTriggerImpulse() {
+      const instCur = CURRENCIES[state.activeInstCurrencyKey];
+      const baseProb = state.level === 1 ? 0.008 : state.level === 2 ? 0.025 : 0.048;
+      if (Math.random() < baseProb * instCur.freqMult) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const baseMag = state.level === 1 ? 1.1 : state.level === 2 ? 2.1 : 3.1;
+        const mag = baseMag * instCur.magMult * dir;
+        state.impulses.push({ startT: state.t, magnitude: mag, tau: instCur.tau });
+        if (Math.random() < instCur.doubleChance) {
+          const counterDir = Math.random() < 0.7 ? -dir : dir;
+          state.impulses.push({ startT: state.t + 1.0, magnitude: mag * 0.75 * counterDir, tau: instCur.tau * 0.8 });
+        }
+        if (state.impulses.length > 8) state.impulses.shift();
+        if (dir < 0) SoundEngine.playSfx('crash');
+      }
+    }
+
+    function formatYen(value) {
+      const rounded = Math.round(value);
+      const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+      return `${sign}¥${Math.abs(rounded).toLocaleString('ja-JP')}`;
+    }
+
+    function calcUnrealizedPnl() {
+      if (!state.position) return 0;
+      const diff = state.position.side === 'LONG'
+        ? state.currentPrice - state.position.entryPrice
+        : state.position.entryPrice - state.currentPrice;
+      return diff * state.position.qty * (state.leverage / 10);
+    }
+
+    function getTotalTurnover30() {
+      return progress.recentTurnovers.reduce((acc, v) => acc + v, 0);
+    }
+
+    function isLeverageUnlocked(lev) {
+      const rule = UNLOCK_RULES.find((r) => r.lev === lev);
+      if (!rule) return false;
+      if (rule.reqLevel === 0) return true;
+      return progress.clearedLevels.includes(rule.reqLevel) && getTotalTurnover30() >= rule.reqTurnover;
+    }
+
+    function renderSettingsUI() {
+      const total = getTotalTurnover30();
+      turnoverProgressText.textContent = `30回累計 ¥${Math.round(total).toLocaleString('ja-JP')}`;
+
+      document.querySelectorAll('.cur-btn').forEach((b) => {
+        const active = b.dataset.currency === state.currencyKey;
+        b.className = active
+          ? 'cur-btn px-2 py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center justify-center gap-1.5'
+          : 'cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5';
+      });
+
+      document.querySelectorAll('.lvl-btn').forEach((b) => {
+        const lv = Number(b.dataset.level);
+        const active = lv === state.level;
+        const cleared = progress.clearedLevels.includes(lv);
+        b.textContent = cleared ? `Lv.${lv} ✓` : `Lv.${lv}`;
+        b.className = active
+          ? 'lvl-btn py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-center'
+          : 'lvl-btn py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 text-center';
+      });
+
+      document.querySelectorAll('.lev-btn').forEach((btn) => {
+        const lev = Number(btn.dataset.lev);
+        const unlocked = isLeverageUnlocked(lev);
+        const active = state.leverage === lev;
+        if (!unlocked) {
+          btn.disabled = true;
+          btn.textContent = `🔒${lev}`;
+          btn.className = 'lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800 cursor-not-allowed';
+        } else {
+          btn.disabled = false;
+          btn.textContent = `${lev}x`;
+          btn.className = active
+            ? 'lev-btn py-1.5 rounded font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold'
+            : 'lev-btn py-1.5 rounded font-mono-num bg-slate-900 text-slate-300 border border-slate-800';
+        }
+      });
+
+      const nextLocked = UNLOCK_RULES.find((r) => !isLeverageUnlocked(r.lev));
+      unlockHintText.textContent = nextLocked ? `次(${nextLocked.lev}x): Lv.${nextLocked.reqLevel}+¥${(nextLocked.reqTurnover/10000)}万` : '全解放済';
+
+      settingsModalTitle.textContent = state.started ? '⏸ 一時停止 / 設定' : '⚙️ ゲーム設定（開始前）';
+      startResumeBtn.textContent = state.started ? '▶ 再開する' : '▶ ゲーム開始';
+    }
+
+    function renderOrderBook() {
+      const cur = CURRENCIES[state.currencyKey];
+      const p = state.currentPrice;
+      const step = cur.step;
+      const rows = isMobile() ? 2 : 4;
+      let html = '';
+
+      for (let i = rows; i >= 1; i--) {
+        const price = Number((Math.round(p / step) * step + i * step).toFixed(2));
+        const vol = Math.floor(200 + Math.abs(Math.sin(state.t + i * 1.7)) * 1800);
+        const pct = Math.min(100, Math.round((vol / 2000) * 100));
+        html += `<div class="relative flex justify-between px-1.5 py-0.5 rounded bg-slate-900/40 overflow-hidden"><div class="absolute right-0 top-0 bottom-0 bg-rose-500/15" style="width:${pct}%"></div><span class="relative text-rose-400 font-semibold">${price.toFixed(2)}</span><span class="relative text-slate-300">${vol}</span></div>`;
+      }
+      html += `<div class="flex justify-between px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30"><span class="text-emerald-300 font-bold">現在</span><span class="text-white font-bold">${p.toFixed(2)}</span></div>`;
+      for (let i = 1; i <= rows; i++) {
+        const price = Number((Math.round(p / step) * step - i * step).toFixed(2));
+        const vol = Math.floor(200 + Math.abs(Math.cos(state.t + i * 1.3)) * 1800);
+        const pct = Math.min(100, Math.round((vol / 2000) * 100));
+        html += `<div class="relative flex justify-between px-1.5 py-0.5 rounded bg-slate-900/40 overflow-hidden"><div class="absolute right-0 top-0 bottom-0 bg-blue-500/15" style="width:${pct}%"></div><span class="relative text-blue-400 font-semibold">${price.toFixed(2)}</span><span class="relative text-slate-300">${vol}</span></div>`;
+      }
+      orderBookEl.innerHTML = html;
+    }
+
+    function pushTape(price, isUp) {
+      const timeStr = new Date().toTimeString().slice(0, 8);
+      const vol = (Math.floor(Math.random() * 9) + 1) * 100;
+      state.tape.unshift({ timeStr, price, vol, isUp });
+      const maxRows = isMobile() ? 4 : 8;
+      if (state.tape.length > maxRows) state.tape.length = maxRows;
+
+      tapeEl.innerHTML = state.tape.map((item) => {
+        const color = item.isUp ? 'text-emerald-400' : 'text-rose-400';
+        const arrow = item.isUp ? '▲' : '▼';
+        return `<div class="flex justify-between px-1.5 py-0.5 rounded bg-slate-900/50"><span class="hidden sm:inline text-slate-500">${item.timeStr}</span><span class="font-semibold ${color}">${arrow} ${item.price.toFixed(2)}</span><span class="text-slate-300">${item.vol}</span></div>`;
+      }).join('');
+    }
+
+    function updateInstitutionVisual() {
+      const ratio = Math.max(0, state.instFund / INITIAL_INST_FUND);
+      const pct = Math.round(ratio * 100);
+      instFundText.textContent = `${pct}%`;
+      instFundBar.style.width = `${Math.min(100, pct)}%`;
+      const scaleX = Math.max(0.45, Math.min(1.65, 0.45 + ratio * 0.75));
+      const scaleY = ratio < 0.35 ? 0.92 : 1.0;
+      instSvg.style.transform = `scaleX(${scaleX.toFixed(2)}) scaleY(${scaleY})`;
+
+      if (ratio <= 0.35) {
+        instFaceStrong.style.display = 'none';
+        instFaceSad.style.display = 'block';
+        instAura.setAttribute('opacity', '0.15');
+      } else {
+        instFaceStrong.style.display = 'block';
+        instFaceSad.style.display = 'none';
+        instAura.setAttribute('opacity', Math.min(0.9, 0.35 + ratio * 0.4).toFixed(2));
+      }
+    }
+
+    function resizeCanvas() {
+      if (gameView.classList.contains('hidden')) return;
+      const rect = chartContainer.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawChart();
+    }
+
+    function drawChart() {
+      const width = chartContainer.clientWidth;
+      const height = chartContainer.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      ctx.clearRect(0, 0, width, height);
+      const prices = state.prices;
+      if (prices.length < 2) return;
+
+      const padTop = 14, padBottom = 14, padRight = 46;
+      const plotW = width - padRight;
+      const plotH = height - padTop - padBottom;
+
+      let minP = Math.min(...prices);
+      let maxP = Math.max(...prices);
+      if (state.position) {
+        minP = Math.min(minP, state.position.entryPrice);
+        maxP = Math.max(maxP, state.position.entryPrice);
+      }
+      const margin = Math.max(0.5, (maxP - minP) * 0.15);
+      minP -= margin;
+      maxP += margin;
+      const range = maxP - minP || 1;
+
+      const toY = (p) => padTop + plotH - ((p - minP) / range) * plotH;
+      const toX = (i) => (i / (MAX_POINTS - 1)) * plotW;
+
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 1;
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillStyle = '#64748B';
+      for (let g = 0; g <= 3; g++) {
+        const y = padTop + (plotH * g) / 3;
+        const pVal = maxP - (range * g) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotW, y);
+        ctx.stroke();
+        ctx.fillText(pVal.toFixed(2), plotW + 4, y + 3);
+      }
+
+      if (state.position) {
+        const entryY = toY(state.position.entryPrice);
+        ctx.save();
+        ctx.strokeStyle = '#F59E0B';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, entryY);
+        ctx.lineTo(plotW, entryY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const startIndex = MAX_POINTS - prices.length;
+      ctx.beginPath();
+      prices.forEach((p, idx) => {
+        const x = toX(startIndex + idx);
+        const y = toY(p);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      const lastX = toX(startIndex + prices.length - 1);
+      const lastY = toY(state.currentPrice);
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#34D399';
+      ctx.fill();
+    }
+
+    function updateUI() {
+      const cur = CURRENCIES[state.currencyKey];
+      priceLabelEl.textContent = cur.name;
+      playerAvatarEl.textContent = cur.icon;
+      playerTitleEl.textContent = cur.name;
+      hudLevelEl.textContent = state.level;
+      hudLevEl.textContent = state.leverage;
+      hudLevelMob.textContent = state.level;
+      hudLevMob.textContent = state.leverage;
+      activeLevText.textContent = `${state.leverage}x`;
+
+      currentPriceEl.textContent = state.currentPrice.toFixed(2);
+      balanceEl.textContent = `¥${Math.round(state.balance).toLocaleString('ja-JP')}`;
+      timerEl.textContent = state.timeLeft;
+
+      const unrealized = calcUnrealizedPnl();
+      if (!state.position) {
+        unrealizedPnlEl.textContent = '±¥0';
+        unrealizedPnlEl.className = 'text-sm sm:text-xl font-bold font-mono-num text-slate-400 leading-tight';
+      } else {
+        unrealizedPnlEl.textContent = formatYen(unrealized);
+        unrealizedPnlEl.className = `text-sm sm:text-xl font-bold font-mono-num leading-tight ${unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+
+      const rColor = state.realizedPnl > 0 ? 'text-emerald-400' : state.realizedPnl < 0 ? 'text-rose-400' : 'text-slate-300';
+      realizedStatsEl.innerHTML = `<span class="text-amber-300">¥${Math.round(state.sessionTurnover).toLocaleString('ja-JP')}</span> / <span class="${rColor}">${formatYen(state.realizedPnl)}</span>`;
+      mobRealizedEl.innerHTML = `確定 <span class="${rColor}">${formatYen(state.realizedPnl)}</span>`;
+
+      const canTrade = state.started && !state.paused && !state.ended;
+      if (state.position) {
+        const isLong = state.position.side === 'LONG';
+        positionBadge.textContent = `${isLong ? '買' : '売'} @ ${state.position.entryPrice.toFixed(2)}`;
+        positionBadge.className = `font-mono-num text-[10px] sm:text-[11px] px-2 py-0.5 rounded border shrink-0 ${isLong ? 'bg-blue-500/15 border-blue-500/40 text-blue-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}`;
+        buyBtn.disabled = sellBtn.disabled = buyBtnMob.disabled = sellBtnMob.disabled = true;
+        closeBtn.disabled = closeBtnMob.disabled = !canTrade;
+      } else {
+        positionBadge.textContent = state.started ? '待機中' : '停止中';
+        positionBadge.className = 'font-mono-num text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 shrink-0';
+        buyBtn.disabled = sellBtn.disabled = buyBtnMob.disabled = sellBtnMob.disabled = !canTrade;
+        closeBtn.disabled = closeBtnMob.disabled = true;
+      }
+
+      updateInstitutionVisual();
+      renderSettingsUI();
+    }
+
+    function openPosition(side) {
+      if (!state.started || state.paused || state.ended || state.position) return;
+      state.position = {
+        side,
+        entryPrice: state.currentPrice,
+        qty: state.orderQty,
+        entryTimeMs: Date.now()
+      };
+      state.sessionTurnover += Math.round(state.currentPrice * state.orderQty);
+      SoundEngine.playSfx(side === 'LONG' ? 'buy' : 'sell');
+      updateUI();
+      drawChart();
+    }
+
+    function closePosition() {
+      if (!state.position) return;
+      const pnl = Math.round(calcUnrealizedPnl());
+      const exitPrice = state.currentPrice;
+      const holdingSeconds = Math.max(0.2, Number(((Date.now() - state.position.entryTimeMs) / 1000).toFixed(1)));
+      const priceDiff = state.position.side === 'LONG'
+        ? Number((exitPrice - state.position.entryPrice).toFixed(2))
+        : Number((state.position.entryPrice - exitPrice).toFixed(2));
+
+      state.balance += pnl;
+      state.realizedPnl += pnl;
+      state.sessionTurnover += Math.round(exitPrice * state.position.qty);
+      state.instFund = Math.max(0, state.instFund - pnl * 10);
+      SoundEngine.playSfx(pnl >= 0 ? 'profit' : 'crash');
+
+      state.roundTrips.push({
+        tradeNo: state.roundTrips.length + 1,
+        symbol: CURRENCIES[state.currencyKey].name,
+        side: state.position.side === 'LONG' ? '買建' : '売建',
+        holdingSeconds,
+        quantity: state.position.qty,
+        avgEntryPrice: state.position.entryPrice,
+        avgExitPrice: exitPrice,
+        priceDiff,
+        profit: pnl
+      });
+
+      state.position = null;
+      updateUI();
+      drawChart();
+    }
+
+    function buildTradeAnalytics(trades) {
+      const totalTrades = trades.length;
+      const winning = trades.filter((t) => t.profit > 0);
+      const losing = trades.filter((t) => t.profit <= 0);
+      const winRate = totalTrades > 0 ? (winning.length / totalTrades) * 100 : 0;
+      const grossProfit = winning.reduce((s, t) => s + t.profit, 0);
+      const grossLoss = Math.abs(losing.reduce((s, t) => s + t.profit, 0));
+      const netProfit = trades.reduce((s, t) => s + t.profit, 0);
+      const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? 99.9 : 0);
       const avgProfit = winning.length > 0 ? grossProfit / winning.length : 0;
       const avgLoss = losing.length > 0 ? grossLoss / losing.length : 0;
       const avgHoldingSec = totalTrades > 0 ? trades.reduce((s, t) => s + t.holdingSeconds, 0) / totalTrades : 0;
