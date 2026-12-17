@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; base-uri 'self'; form-action 'none'; object-src 'none';" />
   <title>F(X): Beat the Market</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
   <style>
     body {
       font-family: 'Inter', sans-serif;
@@ -26,9 +28,70 @@
       transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
       transform-origin: center bottom;
     }
+    @keyframes lossCutEdgeGlow {
+      0% { opacity: 0; }
+      14% { opacity: 0.95; }
+      38% { opacity: 0.42; }
+      62% { opacity: 0.9; }
+      84% { opacity: 0.35; }
+      100% { opacity: 0; }
+    }
+    @keyframes lossCutToastLife {
+      0% { opacity: 0; transform: translate(-50%, -46%) scale(0.96); }
+      10% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -52%) scale(0.98); }
+    }
+    #lossCutGlowOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      background: transparent;
+      box-shadow:
+        inset 0 0 80px 18px rgba(244, 63, 94, 0.68),
+        inset 0 0 24px 4px rgba(225, 29, 72, 0.85);
+    }
+    #lossCutGlowOverlay.active {
+      animation: lossCutEdgeGlow 2.1s ease-in-out forwards;
+    }
+    #lossCutToast {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 50;
+    }
+    #lossCutToast.active {
+      animation: lossCutToastLife 3s ease-in-out forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #lossCutGlowOverlay.active {
+        animation: none;
+        opacity: 0.72;
+        transition: opacity 0.45s ease;
+      }
+      #lossCutGlowOverlay.active.fading {
+        opacity: 0;
+      }
+      #lossCutToast.active {
+        animation: none;
+        opacity: 1;
+        transform: translate(-50%, -50%);
+      }
+    }
   </style>
 </head>
 <body class="h-[100dvh] overflow-hidden flex flex-col">
+  <!-- 強制ロスカット演出: 四辺赤色発光 & 中央通知（操作を妨げないpointer-events-none） -->
+  <div id="lossCutGlowOverlay" aria-hidden="true"></div>
+  <div id="lossCutToast" class="hidden w-[min(90vw,360px)] rounded-2xl bg-[#0F0F11]/95 border border-rose-500/80 shadow-2xl px-5 py-4 text-center backdrop-blur-sm" role="alert" aria-live="assertive">
+    <div class="text-rose-400 font-bold text-lg sm:text-xl tracking-wide">強制ロスカット発動</div>
+    <div class="text-rose-200/90 text-xs sm:text-sm mt-1">証拠金維持率が基準を下回りました</div>
+    <div id="lossCutLossAmount" class="mt-2.5 inline-flex items-center justify-center rounded-lg bg-rose-950/70 border border-rose-500/50 px-3 py-1 font-mono-num text-sm sm:text-base font-bold text-rose-300">決済損失額: ¥0</div>
+  </div>
   <!-- ヘッダー（スマホ極力コンパクト・PCフル表記） -->
   <header class="shrink-0 z-20 bg-[#0A0A0B]/95 backdrop-blur border-b border-slate-800 px-2.5 sm:px-4 py-1.5 sm:py-2">
     <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
@@ -82,6 +145,16 @@
         <div class="text-[11px] text-slate-400 truncate">今回売買代金 / 確定損益</div>
         <div id="realizedStatsEl" class="text-base font-bold font-mono-num text-slate-300 leading-tight">¥0 / ¥0</div>
       </div>
+    </section>
+
+    <!-- 証拠金維持率ステータスバー（信用倍率 > 1 のときのみ表示） -->
+    <section id="marginStatusBar" class="hidden shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num">
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <span class="text-slate-400">維持率 <strong id="marginRatioEl" class="text-emerald-400">-</strong></span>
+        <span class="text-slate-500">基準: 100%</span>
+        <span class="text-slate-400">余裕額 <strong id="marginBufferEl" class="text-slate-200">-</strong></span>
+      </div>
+      <div id="marginAlertBadge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold"></div>
     </section>
 
     <!-- VSバー（スマホはキャラ説明を省き、アイコン＋HPゲージ＋伸縮SVGのみ） -->
@@ -922,7 +995,41 @@
       playNoiseHit(t + 0.57, 0.14, 3600, 0.7, 0.16, 'highpass');
     }
 
-    return {
+    // Dedicated Forced Liquidation (Loss-Cut) SFX (~1.84s, melancholic retro game-over melody)
+    function playLossCut() {
+      if (muted) return;
+      const context = ensureContext();
+      if (!context) return;
+      const t = context.currentTime + 0.02;
+
+      // CH1 (Lead Pulse: descending deflated arcade phrase)
+      playPulseNote(noteToFreq('G5'),  0.25,  t + 0.00, 0.20, 0.28);
+      playPulseNote(noteToFreq('F#5'), 0.25,  t + 0.22, 0.20, 0.26);
+      playPulseNote(noteToFreq('F5'),  0.25,  t + 0.44, 0.20, 0.25);
+      playPulseNote(noteToFreq('E5'),  0.25,  t + 0.66, 0.24, 0.24);
+      playPulseNote(noteToFreq('C5'),  0.125, t + 0.92, 0.26, 0.24, noteToFreq('Bb4'));
+      playPulseNote(noteToFreq('A4'),  0.125, t + 1.22, 0.62, 0.26, noteToFreq('F4'));
+
+      // CH2 (Harmony Pulse: drooping minor/diminished pad)
+      playPulseNote(noteToFreq('C5'),  0.5, t + 0.00, 0.20, 0.13);
+      playPulseNote(noteToFreq('B4'),  0.5, t + 0.22, 0.20, 0.12);
+      playPulseNote(noteToFreq('Bb4'), 0.5, t + 0.44, 0.20, 0.12);
+      playPulseNote(noteToFreq('A4'),  0.5, t + 0.66, 0.24, 0.11);
+      playPulseNote(noteToFreq('G4'),  0.5, t + 0.92, 0.26, 0.11, noteToFreq('F4'));
+      playPulseNote(noteToFreq('F4'),  0.5, t + 1.22, 0.60, 0.12, noteToFreq('C4'));
+
+      // CH3 (Wave Bass: heavy sinking cadence)
+      playWaveBassNote(noteToFreq('F3'), t + 0.00, 0.42, 0.26);
+      playWaveBassNote(noteToFreq('D3'), t + 0.44, 0.46, 0.26);
+      playWaveBassNote(noteToFreq('C3'), t + 0.92, 0.28, 0.28);
+      playWaveBassNote(noteToFreq('F2'), t + 1.22, 0.62, 0.32);
+
+      // CH4 (Noise: brief alert crackle + defeated exhale)
+      playNoiseHit(t + 0.00, 0.09, 2400, 0.8, 0.14, 'highpass');
+      playNoiseHit(t + 1.22, 0.22,  900, 0.7, 0.14, 'highpass');
+    }
+
+    return Object.freeze({
       TRACKS,
       ensureContext,
       start,
@@ -933,10 +1040,11 @@
       toggleMute,
       isMuted,
       playSfx,
+      playLossCut,
       playResultEven,
       playResultLoss,
       playResultProfit
-    };
+    });
   })();
   </script>
 
@@ -967,7 +1075,7 @@
     function loadProgress() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
+        if (typeof raw === 'string' && raw.length > 0 && raw.length <= 4096) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
             const recentTurnovers = Array.isArray(parsed.recentTurnovers)
@@ -1019,6 +1127,9 @@
       started: false,
       paused: true,
       ended: false,
+      lossCutInProgress: false,
+      lossCutBannerText: '',
+      lossCutBannerUntil: 0,
       soundOn: !SoundEngine.isMuted(),
       timerId: null
     };
@@ -1056,6 +1167,17 @@
     const impulseAlertBadge = document.getElementById('impulseAlertBadge');
     const positionBadge = document.getElementById('positionBadge');
     const activeLevText = document.getElementById('activeLevText');
+    const marginStatusBar = document.getElementById('marginStatusBar');
+    const lossCutGlowOverlay = document.getElementById('lossCutGlowOverlay');
+    const lossCutToast = document.getElementById('lossCutToast');
+    const lossCutLossAmount = document.getElementById('lossCutLossAmount');
+    let lossCutGlowTimer = null;
+    let lossCutGlowFadeTimer = null;
+    let lossCutToastTimer = null;
+    let lossCutFxPlayed = false;
+    const marginRatioEl = document.getElementById('marginRatioEl');
+    const marginBufferEl = document.getElementById('marginBufferEl');
+    const marginAlertBadge = document.getElementById('marginAlertBadge');
     const orderBookEl = document.getElementById('orderBookEl');
     const tapeEl = document.getElementById('tapeEl');
 
@@ -1180,6 +1302,183 @@
         ? state.currentPrice - state.position.entryPrice
         : state.position.entryPrice - state.currentPrice;
       return diff * state.position.qty * (state.leverage / 10);
+    }
+
+    // 証拠金維持率・余裕額の計算（独立関数・二重計上防止）
+    function evaluateMarginStatus() {
+      if (state.leverage <= 1) {
+        return {
+          enabled: false,
+          positionValue: 0,
+          requiredMargin: 0,
+          equity: state.balance + calcUnrealizedPnl(),
+          marginRatio: null,
+          bufferAmount: null,
+          isWarning: false,
+          isLossCut: false
+        };
+      }
+      if (!state.position || state.position.qty <= 0) {
+        return {
+          enabled: true,
+          positionValue: 0,
+          requiredMargin: 0,
+          equity: state.balance,
+          marginRatio: null,
+          bufferAmount: null,
+          isWarning: false,
+          isLossCut: false
+        };
+      }
+      const positionValue = state.currentPrice * state.position.qty;
+      const requiredMargin = positionValue / state.leverage;
+      if (requiredMargin <= 0) {
+        return {
+          enabled: true,
+          positionValue,
+          requiredMargin: 0,
+          equity: state.balance + calcUnrealizedPnl(),
+          marginRatio: null,
+          bufferAmount: null,
+          isWarning: false,
+          isLossCut: false
+        };
+      }
+      const unrealized = calcUnrealizedPnl();
+      const equity = state.balance + unrealized;
+      const marginRatio = (equity / requiredMargin) * 100;
+      const bufferAmount = equity - requiredMargin;
+      return {
+        enabled: true,
+        positionValue,
+        requiredMargin,
+        equity,
+        marginRatio,
+        bufferAmount,
+        isWarning: marginRatio <= 150 && marginRatio > 100,
+        isLossCut: marginRatio <= 100
+      };
+    }
+
+    function clearLossCutEffect() {
+      if (lossCutGlowTimer) { clearTimeout(lossCutGlowTimer); lossCutGlowTimer = null; }
+      if (lossCutGlowFadeTimer) { clearTimeout(lossCutGlowFadeTimer); lossCutGlowFadeTimer = null; }
+      if (lossCutToastTimer) { clearTimeout(lossCutToastTimer); lossCutToastTimer = null; }
+      lossCutGlowOverlay.classList.remove('active', 'fading');
+      lossCutToast.classList.remove('active');
+      lossCutToast.classList.add('hidden');
+      lossCutFxPlayed = false;
+    }
+
+    function triggerLossCutEffect(pnl) {
+      if (lossCutFxPlayed) return;
+      lossCutFxPlayed = true;
+      clearLossCutEffect();
+      lossCutFxPlayed = true;
+
+      // 同時開始: 専用効果音（ミュート設定と音量に連動）
+      SoundEngine.playLossCut();
+
+      // 決済損失額を更新（textContentで安全に表示）
+      lossCutLossAmount.textContent = `決済損失額: ${formatYen(pnl)}`;
+
+      // リフローを挟んでCSSアニメーションを確実に再生
+      void lossCutGlowOverlay.offsetWidth;
+      lossCutGlowOverlay.classList.add('active');
+      lossCutToast.classList.remove('hidden');
+      void lossCutToast.offsetWidth;
+      lossCutToast.classList.add('active');
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) {
+        lossCutGlowFadeTimer = setTimeout(() => {
+          lossCutGlowOverlay.classList.add('fading');
+        }, 1650);
+      }
+
+      // 四辺赤色発光は約2.1秒後に自動解除
+      lossCutGlowTimer = setTimeout(() => {
+        lossCutGlowOverlay.classList.remove('active', 'fading');
+        lossCutGlowTimer = null;
+      }, 2150);
+
+      // 中央通知は約3秒後に自動消去
+      lossCutToastTimer = setTimeout(() => {
+        lossCutToast.classList.remove('active');
+        lossCutToast.classList.add('hidden');
+        lossCutToastTimer = null;
+        lossCutFxPlayed = false;
+      }, 3050);
+    }
+
+    // 強制決済（ロスカット）判定・実行（売買処理から独立した関数）
+    function checkAndExecuteLossCut() {
+      if (state.lossCutInProgress || state.ended || state.leverage <= 1 || !state.position) {
+        return false;
+      }
+      const status = evaluateMarginStatus();
+      if (!status.enabled || status.requiredMargin <= 0 || !status.isLossCut) {
+        return false;
+      }
+      state.lossCutInProgress = true;
+      try {
+        const execPrice = state.currentPrice;
+        const confirmedPnl = Math.round(calcUnrealizedPnl());
+        closePosition(true, true);
+        if (state.balance < 0) {
+          state.balance = 0;
+        }
+        state.lossCutBannerText = `強制決済（ロスカット）@ ${execPrice.toFixed(2)}`;
+        state.lossCutBannerUntil = Date.now() + 5000;
+        triggerLossCutEffect(confirmedPnl);
+        return true;
+      } finally {
+        state.lossCutInProgress = false;
+      }
+    }
+
+    function updateMarginUI() {
+      const status = evaluateMarginStatus();
+      if (!status.enabled) {
+        marginStatusBar.classList.add('hidden');
+        return;
+      }
+      marginStatusBar.classList.remove('hidden');
+
+      const showForcedBanner = state.lossCutBannerText && Date.now() < state.lossCutBannerUntil;
+      if (status.marginRatio === null) {
+        marginRatioEl.textContent = '-';
+        marginRatioEl.className = 'text-slate-300';
+        marginBufferEl.textContent = state.balance <= 0 ? '¥0' : '-';
+        marginBufferEl.className = 'text-slate-300';
+      } else {
+        marginRatioEl.textContent = `${status.marginRatio.toFixed(1)}%`;
+        marginRatioEl.className = status.marginRatio <= 100
+          ? 'text-rose-400'
+          : status.marginRatio <= 150
+            ? 'text-amber-300'
+            : 'text-emerald-400';
+        marginBufferEl.textContent = formatYen(status.bufferAmount);
+        marginBufferEl.className = status.bufferAmount >= 0 ? 'text-slate-200' : 'text-rose-400';
+      }
+
+      if (showForcedBanner) {
+        marginStatusBar.className = 'shrink-0 bg-rose-950/50 border border-rose-500/60 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num';
+        marginAlertBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/30 text-rose-200 border border-rose-400/50';
+        marginAlertBadge.textContent = state.lossCutBannerText;
+      } else if (state.balance <= 0 && !state.position) {
+        marginStatusBar.className = 'shrink-0 bg-rose-950/40 border border-rose-500/50 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num';
+        marginAlertBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        marginAlertBadge.textContent = '残高ゼロ（新規取引不可）';
+      } else if (status.isWarning) {
+        marginStatusBar.className = 'shrink-0 bg-amber-950/40 border border-amber-500/50 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num';
+        marginAlertBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse';
+        marginAlertBadge.textContent = '警告: 維持率150%以下';
+      } else {
+        marginStatusBar.className = 'shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num';
+        marginAlertBadge.className = 'hidden px-2 py-0.5 rounded text-[10px] font-bold';
+        marginAlertBadge.textContent = '';
+      }
     }
 
     function getTotalTurnover30() {
@@ -1457,6 +1756,7 @@
       mobRealizedEl.replaceChildren(document.createTextNode('確定 '), mobPnlSpan);
 
       const canTrade = state.started && !state.paused && !state.ended;
+      const canOpen = canTrade && state.balance > 0;
       if (state.position) {
         const isLong = state.position.side === 'LONG';
         positionBadge.textContent = `${isLong ? '買' : '売'} @ ${state.position.entryPrice.toFixed(2)}`;
@@ -1464,18 +1764,19 @@
         buyBtn.disabled = sellBtn.disabled = buyBtnMob.disabled = sellBtnMob.disabled = true;
         closeBtn.disabled = closeBtnMob.disabled = !canTrade;
       } else {
-        positionBadge.textContent = state.started ? '待機中' : '停止中';
+        positionBadge.textContent = !state.started ? '停止中' : state.balance <= 0 ? '残高ゼロ' : '待機中';
         positionBadge.className = 'font-mono-num text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 shrink-0';
-        buyBtn.disabled = sellBtn.disabled = buyBtnMob.disabled = sellBtnMob.disabled = !canTrade;
+        buyBtn.disabled = sellBtn.disabled = buyBtnMob.disabled = sellBtnMob.disabled = !canOpen;
         closeBtn.disabled = closeBtnMob.disabled = true;
       }
 
+      updateMarginUI();
       updateInstitutionVisual();
       renderSettingsUI();
     }
 
     function openPosition(side) {
-      if (!state.started || state.paused || state.ended || state.position) return;
+      if (!state.started || state.paused || state.ended || state.position || state.balance <= 0) return;
       state.position = {
         side,
         entryPrice: state.currentPrice,
@@ -1488,7 +1789,7 @@
       drawChart();
     }
 
-    function closePosition(silent = false) {
+    function closePosition(silent = false, isForced = false) {
       if (!state.position) return;
       const pnl = Math.round(calcUnrealizedPnl());
       const exitPrice = state.currentPrice;
@@ -1498,6 +1799,9 @@
         : Number((state.position.entryPrice - exitPrice).toFixed(2));
 
       state.balance += pnl;
+      if (isForced && state.balance < 0) {
+        state.balance = 0;
+      }
       state.realizedPnl += pnl;
       state.sessionTurnover += Math.round(exitPrice * state.position.qty);
       state.instFund = Math.max(0, state.instFund - pnl * 10);
@@ -1507,6 +1811,7 @@
         tradeNo: state.roundTrips.length + 1,
         symbol: CURRENCIES[state.currencyKey].name,
         side: state.position.side === 'LONG' ? '買建' : '売建',
+        isForced,
         holdingSeconds,
         quantity: state.position.qty,
         avgEntryPrice: state.position.entryPrice,
@@ -1603,6 +1908,12 @@
           sideBadge.className = `px-1.5 py-0.5 rounded ${rt.side === '買建' ? 'bg-blue-500/20 text-blue-300' : 'bg-rose-500/20 text-rose-300'}`;
           sideBadge.textContent = rt.side;
           sideTd.appendChild(sideBadge);
+          if (rt.isForced) {
+            const lcBadge = document.createElement('span');
+            lcBadge.className = 'ml-1 px-1.5 py-0.5 rounded bg-rose-600/30 text-rose-200 border border-rose-500/50 text-[10px] font-bold';
+            lcBadge.textContent = '強制決済';
+            sideTd.appendChild(lcBadge);
+          }
           tr.appendChild(sideTd);
 
           tr.appendChild(makeTd('py-1.5 pr-2 text-right', `${rt.holdingSeconds.toFixed(1)}s`));
@@ -1717,6 +2028,8 @@
       state.prices.push(state.currentPrice);
       if (state.prices.length > MAX_POINTS) state.prices.shift();
 
+      checkAndExecuteLossCut();
+
       pushTape(state.currentPrice, state.currentPrice >= state.prevPrice);
       renderOrderBook();
       updateUI();
@@ -1757,6 +2070,10 @@
       state.started = false;
       state.paused = true;
       state.ended = false;
+      state.lossCutInProgress = false;
+      state.lossCutBannerText = '';
+      state.lossCutBannerUntil = 0;
+      clearLossCutEffect();
 
       pushTape(state.currentPrice, true);
       renderOrderBook();
@@ -1884,6 +2201,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
+        a.rel = 'noopener noreferrer';
         a.download = `beat_the_market_${new Date().toISOString().slice(0, 10)}.md`;
         document.body.appendChild(a);
         a.click();
@@ -1906,7 +2224,7 @@
       renderOrderBook();
     });
 
-    window.onload = () => {
+    window.addEventListener('load', () => {
       syncSoundIcon();
       let accepted = false;
       try { accepted = localStorage.getItem(DISCLAIMER_KEY) === '1'; } catch (e) {}
@@ -1917,7 +2235,7 @@
         openSettingsModal();
       }
       setTimeout(resizeCanvas, 50);
-    };
+    });
   </script>
 </body>
 </html>
