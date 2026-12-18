@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com data:; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; base-uri 'self'; form-action 'none'; object-src 'none';" />
+  <title>F(X): Beat the Market</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0A0A0B;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .inst-transition {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      transform-origin: center bottom;
+    }
+    @keyframes lossCutEdgeGlow {
+      0% { opacity: 0; }
+      14% { opacity: 0.95; }
+      38% { opacity: 0.42; }
+      62% { opacity: 0.9; }
+      84% { opacity: 0.35; }
+      100% { opacity: 0; }
+    }
+    @keyframes lossCutToastLife {
+      0% { opacity: 0; transform: translate(-50%, -46%) scale(0.96); }
+      10% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -52%) scale(0.98); }
+    }
+    #lossCutGlowOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      background: transparent;
+      box-shadow:
+        inset 0 0 80px 18px rgba(244, 63, 94, 0.68),
+        inset 0 0 24px 4px rgba(225, 29, 72, 0.85);
+    }
+    #lossCutGlowOverlay.active {
+      animation: lossCutEdgeGlow 2.1s ease-in-out forwards;
+    }
+    #lossCutToast {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 50;
+    }
+    #lossCutToast.active {
+      animation: lossCutToastLife 3s ease-in-out forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #lossCutGlowOverlay.active {
+        animation: none;
+        opacity: 0.72;
+        transition: opacity 0.45s ease;
+      }
+      #lossCutGlowOverlay.active.fading {
+        opacity: 0;
+      }
+      #lossCutToast.active {
+        animation: none;
+        opacity: 1;
+        transform: translate(-50%, -50%);
+      }
+    }
+  </style>
+  <script src="https://www.googletagmanager.com/gtag/js?id=G-1GN01QDXXD" async referrerpolicy="no-referrer"></script>
+  <script src="ga.js" defer></script>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col">
+  <!-- 強制ロスカット演出: 四辺赤色発光 & 中央通知（操作を妨げないpointer-events-none） -->
+  <div id="lossCutGlowOverlay" aria-hidden="true"></div>
+  <div id="lossCutToast" class="hidden w-[min(90vw,360px)] rounded-2xl bg-[#0F0F11]/95 border border-rose-500/80 shadow-2xl px-5 py-4 text-center backdrop-blur-sm" role="alert" aria-live="assertive">
+    <div class="text-rose-400 font-bold text-lg sm:text-xl tracking-wide">強制ロスカット発動</div>
+    <div class="text-rose-200/90 text-xs sm:text-sm mt-1">証拠金維持率が基準を下回りました</div>
+    <div id="lossCutLossAmount" class="mt-2.5 inline-flex items-center justify-center rounded-lg bg-rose-950/70 border border-rose-500/50 px-3 py-1 font-mono-num text-sm sm:text-base font-bold text-rose-300">決済損失額: ¥0</div>
+  </div>
+  <!-- ヘッダー（スマホ極力コンパクト・PCフル表記） -->
+  <header class="shrink-0 z-20 bg-[#0A0A0B]/95 backdrop-blur border-b border-slate-800 px-2.5 sm:px-4 py-1.5 sm:py-2">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono-num font-bold text-xs sm:text-sm border border-emerald-500/30 shrink-0">
+          F(X)
+        </span>
+        <h1 class="text-xs sm:text-base font-bold tracking-tight text-white truncate">
+          <span class="sm:hidden">Beat the Market</span>
+          <span class="hidden sm:inline">F(X): Beat the Market</span>
+        </h1>
+      </div>
+
+      <div id="headerControls" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] sm:text-xs font-mono-num text-amber-300">
+          ⏱<span id="timerEl" class="font-bold ml-0.5">60</span>s
+        </div>
+        <button id="pauseBtn" type="button" class="px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition" title="一時停止・設定">
+          ⏸ <span class="hidden sm:inline">一時停止/設定</span><span class="sm:hidden">設定</span>
+        </button>
+        <button id="finishGameBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition" title="終了して分析">
+          📊<span class="hidden sm:inline ml-1">分析へ</span>
+        </button>
+        <button id="soundToggleBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="音量切替">
+          🔊
+        </button>
+        <button id="disclaimerBtn" type="button" class="px-2 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 transition" title="注意事項">
+          ⚠️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ビュー1：メインゲーム画面（スマホは縦長1枚 h-full overflow-hidden に完全収納） -->
+  <main id="gameView" class="flex-1 min-h-0 max-w-6xl w-full mx-auto p-2 sm:p-3 flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden">
+    <!-- ステータスバー（スマホは3列1行・極簡表示） -->
+    <section class="shrink-0 grid grid-cols-3 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div id="priceLabelEl" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Tanuki-￥</div>
+        <div id="currentPriceEl" class="text-sm sm:text-xl font-bold font-mono-num text-white leading-tight">100.00</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">残高</div>
+        <div id="balanceEl" class="text-sm sm:text-xl font-bold font-mono-num text-white leading-tight">¥100,000</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:p-3">
+        <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">含み損益</div>
+        <div id="unrealizedPnlEl" class="text-sm sm:text-xl font-bold font-mono-num text-slate-400 leading-tight">±¥0</div>
+      </div>
+      <div class="hidden lg:block bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 truncate">今回売買代金 / 確定損益</div>
+        <div id="realizedStatsEl" class="text-base font-bold font-mono-num text-slate-300 leading-tight">¥0 / ¥0</div>
+      </div>
+    </section>
+
+    <!-- 証拠金維持率ステータスバー（信用倍率 > 1 のときのみ表示） -->
+    <section id="marginStatusBar" class="hidden shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-xs font-mono-num">
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <span class="text-slate-400">維持率 <strong id="marginRatioEl" class="text-emerald-400">-</strong></span>
+        <span class="text-slate-500">基準: 100%</span>
+        <span class="text-slate-400">余裕額 <strong id="marginBufferEl" class="text-slate-200">-</strong></span>
+      </div>
+      <div id="marginAlertBadge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold"></div>
+    </section>
+
+    <!-- VSバー（スマホはキャラ説明を省き、アイコン＋HPゲージ＋伸縮SVGのみ） -->
+    <section class="shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2.5 sm:gap-4">
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="playerAvatarEl" class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-lg sm:text-2xl shrink-0">
+          🦝
+        </div>
+        <div class="hidden sm:block min-w-0">
+          <div id="playerTitleEl" class="text-xs font-bold text-emerald-400">Tanuki-￥</div>
+          <div class="text-[10px] text-slate-400">Lv.<span id="hudLevelEl">1</span> / <span id="hudLevEl">10</span>x</div>
+        </div>
+        <div class="sm:hidden text-[10px] font-mono-num text-emerald-300 leading-tight">
+          <div>Lv.<span id="hudLevelMob">1</span></div>
+          <div><span id="hudLevMob">10</span>x</div>
+        </div>
+      </div>
+
+      <div class="flex-1 min-w-0 flex flex-col gap-0.5 sm:gap-1">
+        <div class="flex justify-between items-center text-[10px] sm:text-[11px] font-mono-num gap-1">
+          <span id="instCurrencyBadge" class="text-rose-300 font-semibold truncate">🦅 Bald-Eagle-＄</span>
+          <span id="instFundText" class="text-rose-400 font-bold shrink-0">100%</span>
+        </div>
+        <div class="w-full h-2 sm:h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+          <div id="instFundBar" class="h-full bg-gradient-to-r from-rose-600 to-purple-600 transition-all duration-300" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center shrink-0">
+        <div class="relative w-12 h-9 sm:w-20 sm:h-12 flex items-end justify-center overflow-visible">
+          <svg id="instSvg" viewBox="0 0 100 90" class="w-11 h-9 sm:w-16 sm:h-12 inst-transition" style="transform: scaleX(1.15) scaleY(1.0);">
+            <ellipse id="instAura" cx="50" cy="52" rx="44" ry="34" fill="#18181B" opacity="0.7" />
+            <path d="M18 85 C18 46, 30 38, 50 38 C70 38, 82 46, 82 85 Z" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <polygon points="43,39 57,39 50,58" fill="#E2E8F0" />
+            <polygon points="48,42 52,42 53,62 50,66 47,62" fill="#18181B" />
+            <circle cx="50" cy="24" r="16" fill="#09090B" stroke="#3F3F46" stroke-width="1.5" />
+            <g id="instFaceStrong">
+              <polygon points="40,20 47,23 41,25" fill="#FFFFFF" />
+              <polygon points="60,20 53,23 59,25" fill="#FFFFFF" />
+              <path d="M41 29 L44 32 L47 29 L50 32 L53 29 L56 32 L59 29" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" />
+            </g>
+            <g id="instFaceSad" style="display: none;">
+              <path d="M39 24 Q43 21 47 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M53 24 Q57 21 61 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+              <path d="M43 32 Q50 27 57 32" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- メイン取引エリア：スマホは縦積み（チャート最大＋コンパクト板/歩み値＋ボタン）、PCは2カラム -->
+    <section class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-1.5 sm:gap-2.5 overflow-hidden">
+      <!-- 左（PC）／中下段（スマホ）：板 ＆ 歩み値 -->
+      <div class="order-2 lg:order-1 lg:col-span-4 shrink-0 lg:shrink grid grid-cols-2 lg:grid-cols-1 gap-1.5 sm:gap-2.5 lg:min-h-0 lg:overflow-hidden">
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-3 flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-[10px] sm:text-xs font-bold text-slate-300">板</h2>
+            <span class="hidden sm:inline text-[10px] text-slate-500 font-mono-num">気配 / 数量</span>
+          </div>
+          <div id="orderBookEl" class="flex flex-col gap-0.5 text-[10px] sm:text-[11px] font-mono-num overflow-hidden"></div>
+        </div>
+
+        <div class="bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-1.5 sm:p-3 flex flex-col min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-[10px] sm:text-xs font-bold text-slate-300">歩み値</h2>
+            <span class="hidden sm:inline text-[10px] text-slate-500 font-mono-num">時刻 / 価格</span>
+          </div>
+          <div id="tapeEl" class="flex flex-col gap-0.5 text-[10px] sm:text-[11px] font-mono-num overflow-hidden"></div>
+        </div>
+      </div>
+
+      <!-- 右（PC）／上段（スマホ）：チャート -->
+      <div class="order-1 lg:order-2 lg:col-span-8 flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2.5">
+        <div class="flex-1 min-h-[150px] bg-[#0F0F11] border border-slate-800 rounded-lg sm:rounded-xl p-2 sm:p-3 flex flex-col gap-1 overflow-hidden">
+          <div class="shrink-0 flex items-center justify-between gap-2 text-[10px] sm:text-xs text-slate-400">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-semibold text-slate-200 truncate">📈 チャート</span>
+              <span id="impulseAlertBadge" class="hidden px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold animate-pulse shrink-0">
+                ⚡ 急変！
+              </span>
+            </div>
+            <div id="positionBadge" class="font-mono-num text-[10px] sm:text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 shrink-0">
+              待機中
+            </div>
+          </div>
+          <div id="chartContainer" class="relative flex-1 min-h-[110px] w-full rounded-lg overflow-hidden bg-[#0A0A0B] border border-slate-800/80">
+            <canvas id="priceCanvas" class="block w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- 発注パネル（PCではここ、スマホでは下部固定位置） -->
+        <div class="hidden lg:flex shrink-0 bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400">数量:</span>
+              <button type="button" data-qty="100" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">100</button>
+              <button type="button" data-qty="500" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700">500</button>
+              <button type="button" data-qty="1000" class="qty-btn px-2.5 py-1 rounded text-xs font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">1,000</button>
+            </div>
+            <div id="activeLevText" class="text-xs font-mono-num text-emerald-400 font-bold">10x</div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <button id="buyBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-base bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              買建 [B]
+            </button>
+            <button id="sellBtn" type="button" class="py-3 px-4 rounded-xl font-bold text-base bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              売建 [S]
+            </button>
+            <button id="closeBtn" type="button" disabled class="py-3 px-4 rounded-xl font-bold text-base bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition active:scale-[0.98]">
+              決済 [C]
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- スマホ専用下部アクションバー -->
+      <div class="order-3 lg:hidden shrink-0 bg-[#0F0F11] border border-slate-800 rounded-lg p-2 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+          <div class="flex items-center gap-1">
+            <button type="button" data-qty="100" class="qty-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">100</button>
+            <button type="button" data-qty="500" class="qty-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">500</button>
+            <button type="button" data-qty="1000" class="qty-btn px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">1,000</button>
+          </div>
+          <span id="mobRealizedEl" class="text-slate-300">確定 ±¥0</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="buyBtnMob" type="button" class="py-3 rounded-xl font-bold text-sm bg-blue-600 active:bg-blue-500 disabled:opacity-40 text-white transition">
+            買建
+          </button>
+          <button id="sellBtnMob" type="button" class="py-3 rounded-xl font-bold text-sm bg-rose-600 active:bg-rose-500 disabled:opacity-40 text-white transition">
+            売建
+          </button>
+          <button id="closeBtnMob" type="button" disabled class="py-3 rounded-xl font-bold text-sm bg-emerald-600 active:bg-emerald-500 disabled:opacity-40 text-white transition">
+            決済
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ビュー2：スコア分析画面（スクロール可能） -->
+  <section id="scoreView" class="hidden flex-1 min-h-0 overflow-y-auto max-w-6xl w-full mx-auto p-3 sm:p-4 flex flex-col gap-4">
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <span class="text-xl">📊</span>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-lg font-bold text-white">スコア分析</h2>
+            <span id="scoreClearBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300">CLEAR!</span>
+          </div>
+          <p id="scoreSubtitle" class="text-[11px] text-slate-400">累計売買代金: ¥0</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="copyReportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          📋 コピー
+        </button>
+        <button id="downloadReportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          💾 .md
+        </button>
+        <button id="playAgainBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+          ▶ 次のゲーム
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] text-slate-400">実現損益</span>
+          <span id="kpiPnlBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">PROFIT</span>
+        </div>
+        <div id="kpiNetProfit" class="text-lg sm:text-2xl font-bold font-mono-num text-emerald-400">+¥0</div>
+        <div class="text-[10px] font-mono-num text-slate-400 mt-1">
+          W:<span id="kpiGrossWin" class="text-emerald-400">¥0</span> / L:<span id="kpiGrossLoss" class="text-rose-400">¥0</span>
+        </div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-1">勝率</div>
+        <div id="kpiWinRate" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.0%</div>
+        <div id="kpiWinLossCount" class="text-[10px] font-mono-num text-slate-400 mt-1">0回 (0W/0L)</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] text-slate-400">PF</span>
+          <span id="kpiPfBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">-</span>
+        </div>
+        <div id="kpiPfValue" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.00</div>
+        <div class="text-[10px] text-slate-400 mt-1">総利益÷総損失</div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <div class="text-[11px] text-slate-400 mb-1">平均保有</div>
+        <div id="kpiAvgHold" class="text-lg sm:text-2xl font-bold font-mono-num text-white">0.0s</div>
+        <div class="text-[10px] font-mono-num text-slate-400 mt-1">
+          W:<span id="kpiAvgWin" class="text-emerald-400">¥0</span> / L:<span id="kpiAvgLoss" class="text-rose-400">¥0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <h3 class="text-xs font-bold text-slate-200 mb-2">累積損益曲線</h3>
+        <div class="relative h-52"><canvas id="cumPnlChart"></canvas></div>
+      </div>
+      <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+        <h3 class="text-xs font-bold text-slate-200 mb-2">保有時間別</h3>
+        <div class="relative h-52"><canvas id="holdingChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3">
+      <h3 class="text-xs font-bold text-slate-200 mb-2">往復別明細</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono-num whitespace-nowrap">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-1.5 pr-2">#</th>
+              <th class="py-1.5 pr-2">通貨</th>
+              <th class="py-1.5 pr-2">売買</th>
+              <th class="py-1.5 pr-2 text-right">保有</th>
+              <th class="py-1.5 pr-2 text-right">建値</th>
+              <th class="py-1.5 pr-2 text-right">決済</th>
+              <th class="py-1.5 pr-2 text-right">値幅</th>
+              <th class="py-1.5 text-right">損益</th>
+            </tr>
+          </thead>
+          <tbody id="roundTripBody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-[#0F0F11] border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold text-emerald-400">数理サマリー</h3>
+        <span id="copyToast" class="hidden text-[11px] text-emerald-300">コピーしました！</span>
+      </div>
+      <div id="katexFormulaBox" class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 text-xs overflow-x-auto"></div>
+      <div id="coachKarteBody" class="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap bg-[#0A0A0B] border border-slate-800/80 rounded-lg p-3"></div>
+    </div>
+  </section>
+
+  <!-- 一時停止 ＆ 設定モーダル（初期起動・プレイ中の共通入口） -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0F0F11] border border-slate-700 rounded-2xl max-w-md w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <h2 class="text-sm font-bold text-white" id="settingsModalTitle">⚙️ ゲーム設定（一時停止中）</h2>
+        <span id="turnoverProgressText" class="text-[10px] font-mono-num text-amber-300">30回累計 ¥0</span>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
+        <!-- ① 自分の通貨 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">① 自分の通貨</div>
+          <div id="currencyBtns" class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-currency="tanuki" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center justify-center gap-1.5">
+              <span>🦝</span><span>Tanuki-￥</span>
+            </button>
+            <button type="button" data-currency="eagle" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🦅</span><span>Bald-Eagle-＄</span>
+            </button>
+            <button type="button" data-currency="koala" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🐨</span><span>Koala-＄</span>
+            </button>
+            <button type="button" data-currency="panda" class="cur-btn px-2 py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 flex items-center justify-center gap-1.5">
+              <span>🐼</span><span>Panda-元</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ② 敵（機関投資家）の通貨 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">② 敵の通貨</div>
+          <select id="instCurrencySelect" class="w-full px-3 py-2 rounded-lg font-semibold bg-slate-900 text-rose-300 border border-slate-700 focus:outline-none">
+            <option value="random">🎲 おまかせ（ランダム）</option>
+            <option value="tanuki">🦝 Tanuki-￥</option>
+            <option value="eagle">🦅 Bald-Eagle-＄</option>
+            <option value="koala">🐨 Koala-＄</option>
+            <option value="panda">🐼 Panda-元</option>
+          </select>
+        </div>
+
+        <!-- ③ 難易度 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="text-slate-400 font-semibold">③ 難易度</div>
+          <div id="levelBtns" class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-level="1" class="lvl-btn py-2 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 text-center">Lv.1</button>
+            <button type="button" data-level="2" class="lvl-btn py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 text-center">Lv.2</button>
+            <button type="button" data-level="3" class="lvl-btn py-2 rounded-lg font-semibold bg-slate-900 text-slate-300 border border-slate-800 text-center">Lv.3</button>
+          </div>
+        </div>
+
+        <!-- ④ 信用倍率 -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-slate-400 font-semibold">
+            <span>④ 信用倍率</span>
+            <span id="unlockHintText" class="text-[10px] font-normal text-slate-500"></span>
+          </div>
+          <div id="leverageBtns" class="grid grid-cols-5 gap-1">
+            <button type="button" data-lev="1" class="lev-btn py-1.5 rounded font-mono-num bg-slate-900 text-slate-300 border border-slate-800">1x</button>
+            <button type="button" data-lev="10" class="lev-btn py-1.5 rounded font-mono-num bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 font-bold">10x</button>
+            <button type="button" data-lev="25" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒25</button>
+            <button type="button" data-lev="50" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒50</button>
+            <button type="button" data-lev="100" class="lev-btn py-1.5 rounded font-mono-num bg-slate-950 text-slate-600 border border-slate-800">🔒100</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-800 bg-slate-900/40 flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="randomStartBtn" type="button" class="py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition">
+            🎲 おまかせ
+          </button>
+          <button id="resetBtn" type="button" class="py-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            ↺ リセット
+          </button>
+        </div>
+        <button id="startResumeBtn" type="button" class="w-full py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-lg shadow-emerald-950/50">
+          ▶ ゲーム開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 初回起動時 注意事項・免責事項モーダル -->
+  <div id="disclaimerModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0F0F11] border border-amber-500/40 rounded-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <div class="flex items-center gap-2">
+          <span class="text-base">⚠️</span>
+          <h2 class="text-sm font-bold text-white">注意事項・免責事項</h2>
+        </div>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">リズムゲーム</span>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex flex-col gap-3 text-xs text-slate-200 leading-relaxed">
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-100 font-medium space-y-1">
+          <p>このゲームは架空の動物コインを題材にしたリズムゲームです。</p>
+          <p>ゲーム内の価格や取引は演出であり、実際の金融商品とは関係ありません。</p>
+          <p>実際の投資・FX・暗号資産取引を行う場合は、必ずご自身の判断と責任において行ってください。</p>
+          <p>本ゲームは投資助言を目的とするものではありません。</p>
+        </div>
+
+        <div class="space-y-3 text-[11px] text-slate-300 bg-[#0A0A0B] border border-slate-800 rounded-xl p-3">
+          <div>
+            <h3 class="font-bold text-white mb-1">本ゲームについて</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>本アプリは、架空の「動物コイン」をテーマにしたリズムゲームです。</li>
+              <li>ゲーム内で表示される価格チャート、売買演出、損益表示などはすべてゲーム上の演出であり、実際のFX、株式、暗号資産等の金融取引とは関係ありません。</li>
+              <li>本ゲームは娯楽を目的として提供されるものであり、投資助言や金融商品の勧誘を目的とするものではありません。</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-white mb-1">実際の投資について</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>実際の投資、FX、株式、暗号資産等の取引を行う際は、ご自身の判断と責任において行ってください。</li>
+              <li>投資には元本割れや損失のリスクが伴います。本ゲームで得た知識や経験が、実際の投資成果につながることを保証するものではありません。</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-white mb-1">免責事項</h3>
+            <ul class="list-disc pl-4 space-y-0.5">
+              <li>本ゲームは教育・娯楽目的のリズムゲームです。</li>
+              <li>ゲーム内の価格変動、チャート、ランキング、取引演出などは架空のものであり、実際の金融市場の値動きや将来の投資成果を示唆するものではありません。</li>
+              <li>開発者および運営者は、本ゲームの利用または本ゲーム内の情報を参考として行われた実際の投資、FX、株式、暗号資産その他の金融取引により生じた損失について、一切の責任を負いません。</li>
+              <li>実際の投資判断は利用者ご自身の責任において行ってください。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-900/40 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input id="skipDisclaimerCheck" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-emerald-500" />
+          <span>次回から省略する</span>
+        </label>
+        <button id="acceptDisclaimerBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          理解して設定へ進む
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound.js" defer></script>
+  <script src="game.js" defer></script>
+</body>
+</html>
